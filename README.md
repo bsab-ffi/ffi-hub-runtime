@@ -36,7 +36,7 @@ docker compose logs -f hub
 
 Open the [Swagger UI](http://localhost:8080/swagger-ui/index.html) and select **FFI Hub API v1**, **FFI Hub Core API v5**, or **FFI Hub Contract API v3**. Press Ctrl+C to leave the log stream; the container keeps running.
 
-Create the bilateral contract that allows `demo.test` to send `ConnectivityCheck` version 1 to `hub.test`:
+Create the bilateral contract that allows `demo.test` to send `ConnectivityCheck` version 1 to `hub.test`. Do this once per data volume; both flows below use the same contract:
 
 ```sh
 curl -i http://localhost:8080/internal/v1/contracts \
@@ -44,20 +44,118 @@ curl -i http://localhost:8080/internal/v1/contracts \
   --data-binary @samples/single/contract.json
 ```
 
-Send a request to the external Core API:
+Run each flow in one terminal so its shell variables remain available.
+
+### Flow A: Successful response
+
+Send a request through the external Core API. Save the FFI request ID returned in the response header:
 
 ```sh
-curl -i http://localhost:8080/core/v5/requests \
+A_FFI_REQUEST_ID=$(curl -fsS -D - -o /dev/null http://localhost:8080/core/v5/requests \
   -H 'Content-Type: application/json' \
   -H 'X-FFI-MessageType: ConnectivityCheck' \
   -H 'X-FFI-MessageTypeVersion: 1' \
-  --data-binary @samples/single/request.json
+  --data-binary @samples/single/request.json \
+  | awk 'tolower($1) == "x-ffi-requestid:" { sub(/\r$/, "", $2); print $2 }')
+echo "$A_FFI_REQUEST_ID"
 ```
 
-The hub returns HTTP 202 with an `X-FFI-RequestId` header. View the received request and its payload through the internal API:
+The hub returns HTTP 202. Use the FFI request ID to find the local hub request, then read its payload through the internal API:
 
 ```sh
-curl -s http://localhost:8080/internal/v1/incoming-requests | jq .
+A_HUB_REQUEST_ID=$(curl -fsS http://localhost:8080/internal/v1/incoming-requests \
+  | jq -er --arg id "$A_FFI_REQUEST_ID" '.[] | select(.ffiRequestId == $id) | .hubRequestId')
+curl -fsS "http://localhost:8080/internal/v1/incoming-requests/$A_HUB_REQUEST_ID/payload" | jq .
+```
+
+Create a successful response intent through the internal API, then upload the matching response payload:
+
+```sh
+A_HUB_RESPONSE_ID=$(curl -fsS "http://localhost:8080/internal/v1/incoming-requests/$A_HUB_REQUEST_ID/responses" \
+  -H 'Content-Type: application/json' \
+  -d '{"processingResult":"SUCCESS"}' | jq -er .hubResponseId)
+
+curl -i -X PUT "http://localhost:8080/internal/v1/outgoing-responses/$A_HUB_RESPONSE_ID/payload" \
+  -H 'Content-Type: application/json' \
+  --data-binary @samples/single/response.json
+```
+
+Poll the external Core API until the response for this request appears. The poll returns the FFI response ID:
+
+```sh
+A_FFI_RESPONSE_ID=
+for attempt in $(seq 1 30); do
+  A_FFI_RESPONSE_ID=$(curl -fsS http://localhost:8080/core/v5/responses \
+    | jq -r --arg id "$A_FFI_REQUEST_ID" '[.[] | select(.requestId == $id) | .responseId][0] // empty')
+  [ -n "$A_FFI_RESPONSE_ID" ] && break
+  sleep 1
+done
+echo "$A_FFI_RESPONSE_ID"
+```
+
+Once an ID appears, retrieve the response from the external API and acknowledge that it was processed successfully. The response has `X-FFI-ProcessingResult: SUCCESS`; the acknowledgment sends no body:
+
+```sh
+if [ -n "$A_FFI_RESPONSE_ID" ]; then
+  curl -i "http://localhost:8080/core/v5/responses/$A_FFI_RESPONSE_ID"
+  curl -i -X POST "http://localhost:8080/core/v5/responses/$A_FFI_RESPONSE_ID/acknowledge" \
+    -H 'X-FFI-ProcessingResult: SUCCESS'
+else
+  echo 'No response found; check the response upload and hub logs.' >&2
+fi
+```
+
+### Flow B: Technical error response
+
+Send another valid request. This flow simulates a message-type validation failure discovered after the request was accepted; the sample payload itself is valid.
+
+```sh
+B_FFI_REQUEST_ID=$(curl -fsS -D - -o /dev/null http://localhost:8080/core/v5/requests \
+  -H 'Content-Type: application/json' \
+  -H 'X-FFI-MessageType: ConnectivityCheck' \
+  -H 'X-FFI-MessageTypeVersion: 1' \
+  --data-binary @samples/single/request-error.json \
+  | awk 'tolower($1) == "x-ffi-requestid:" { sub(/\r$/, "", $2); print $2 }')
+echo "$B_FFI_REQUEST_ID"
+
+B_HUB_REQUEST_ID=$(curl -fsS http://localhost:8080/internal/v1/incoming-requests \
+  | jq -er --arg id "$B_FFI_REQUEST_ID" '.[] | select(.ffiRequestId == $id) | .hubRequestId')
+curl -fsS "http://localhost:8080/internal/v1/incoming-requests/$B_HUB_REQUEST_ID/payload" | jq .
+```
+
+Choose a technical error through the internal API. The hub creates the external error body and publishes the response in this call; no payload upload follows:
+
+```sh
+curl -i "http://localhost:8080/internal/v1/incoming-requests/$B_HUB_REQUEST_ID/responses" \
+  -H 'Content-Type: application/json' \
+  -d '{"processingResult":"ERROR","errorCode":"MESSAGE_TYPE_VALIDATION_FAILED"}'
+```
+
+Poll for this request's response, then fetch it through the external API. The response has `X-FFI-ProcessingResult: ERROR` and a JSON error body:
+
+```sh
+B_FFI_RESPONSE_ID=
+for attempt in $(seq 1 30); do
+  B_FFI_RESPONSE_ID=$(curl -fsS http://localhost:8080/core/v5/responses \
+    | jq -r --arg id "$B_FFI_REQUEST_ID" '[.[] | select(.requestId == $id) | .responseId][0] // empty')
+  [ -n "$B_FFI_RESPONSE_ID" ] && break
+  sleep 1
+done
+
+if [ -n "$B_FFI_RESPONSE_ID" ]; then
+  curl -i "http://localhost:8080/core/v5/responses/$B_FFI_RESPONSE_ID"
+else
+  echo 'No error response found; check the internal response and hub logs.' >&2
+fi
+```
+
+**Acknowledge error responses too.** The acknowledgment's `X-FFI-ProcessingResult` describes whether the client could process the *response*, not whether the original request succeeded. After successfully reading and handling this error response, acknowledge it with `SUCCESS` and no body. Use `ERROR` and an error body only if processing the received response itself failed.
+
+```sh
+if [ -n "$B_FFI_RESPONSE_ID" ]; then
+  curl -i -X POST "http://localhost:8080/core/v5/responses/$B_FFI_RESPONSE_ID/acknowledge" \
+    -H 'X-FFI-ProcessingResult: SUCCESS'
+fi
 ```
 
 Stop this scenario with `docker compose down`. The named volume and its data remain available for the next start.
