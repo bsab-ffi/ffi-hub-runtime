@@ -1,0 +1,18 @@
+{
+  "contractId": "1086d96e-13f0-48ba-a817-cad9d8614a47",
+  "createDate": "2025-01-01T00:00:00Z",
+  "modifiedDate": "2025-01-01T00:00:00Z",
+  "providerId": "hub.test",
+  "consumerId": "demo.test",
+  "technicalContact": "support@hub.test",
+  "messageTypes": [
+    {
+      "messageType": "ConnectivityCheck",
+      "businessContact": "business@hub.test",
+      "responseTime": "PT1H",
+      "createDate": "2025-01-01T00:00:00Z",
+      "modifiedDate": "2025-01-01T00:00:00Z",
+      "messageTypeVersions": ["1"]
+    }
+  ]
+}

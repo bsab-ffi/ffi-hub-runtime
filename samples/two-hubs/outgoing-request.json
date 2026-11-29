@@ -1,0 +1,6 @@
+{
+  "entityId": "bank-a.com",
+  "messageType": "ConnectivityCheck",
+  "messageTypeVersion": "1",
+  "clientReference": "runtime-demo-1"
+}

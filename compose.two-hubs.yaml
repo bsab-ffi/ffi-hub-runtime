@@ -1,0 +1,30 @@
+name: ffi-hub-pair
+
+services:
+  bank-a:
+    image: ${FFI_HUB_IMAGE:-ghcr.io/bsab-ffi/ffi-hub:main}
+    ports:
+      - "127.0.0.1:${BANK_A_PORT:-8081}:8080"
+    environment:
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/config/entity.yml
+      FFI_HUB_POLL_DELAY_MS: "5000"
+      FFI_HUB_DELIVERY_DELAY_MS: "1000"
+    volumes:
+      - bank-a-data:/data
+      - ./config/bank-a.yml:/config/entity.yml:ro
+
+  bank-b:
+    image: ${FFI_HUB_IMAGE:-ghcr.io/bsab-ffi/ffi-hub:main}
+    ports:
+      - "127.0.0.1:${BANK_B_PORT:-8082}:8080"
+    environment:
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/config/entity.yml
+      FFI_HUB_POLL_DELAY_MS: "5000"
+      FFI_HUB_DELIVERY_DELAY_MS: "1000"
+    volumes:
+      - bank-b-data:/data
+      - ./config/bank-b.yml:/config/entity.yml:ro
+
+volumes:
+  bank-a-data:
+  bank-b-data:

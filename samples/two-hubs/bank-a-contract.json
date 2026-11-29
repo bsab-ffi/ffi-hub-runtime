@@ -1,0 +1,18 @@
+{
+  "contractId": "da964856-54ed-49a1-a9da-018865186386",
+  "createDate": "2025-01-01T00:00:00Z",
+  "modifiedDate": "2025-01-01T00:00:00Z",
+  "providerId": "bank-a.com",
+  "consumerId": "bank-b.com",
+  "technicalContact": "support@bank-a.com",
+  "messageTypes": [
+    {
+      "messageType": "ConnectivityCheck",
+      "businessContact": "business@bank-a.com",
+      "responseTime": "PT1H",
+      "createDate": "2025-01-01T00:00:00Z",
+      "modifiedDate": "2025-01-01T00:00:00Z",
+      "messageTypeVersions": ["1"]
+    }
+  ]
+}

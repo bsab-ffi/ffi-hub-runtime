@@ -1,0 +1,8 @@
+ffi:
+  hub:
+    entity-id: bank-a.com
+    dev-token: token-issued-to-bank-a
+    dev-callers:
+      token-issued-to-bank-b: bank-b.com
+    entities:
+      bank-b.com: http://bank-b:8080

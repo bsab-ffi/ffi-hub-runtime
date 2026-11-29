@@ -1,0 +1,5 @@
+{
+  "connectivityCheckReference": "BANK-B-RUNTIME-1",
+  "connectivityRequestText": "Connectivity check from Bank B to Bank A",
+  "connectivityCheckTimestamp": "2025-01-01T00:00:00Z"
+}

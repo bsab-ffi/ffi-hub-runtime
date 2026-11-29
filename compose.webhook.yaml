@@ -1,0 +1,12 @@
+services:
+  hub:
+    environment:
+      FFI_HUB_WEBHOOK_URL: http://webhook:8090/ffi-events
+    depends_on:
+      - webhook
+
+  webhook:
+    image: python:3.12-alpine
+    command: ["python", "-u", "/app/receiver.py"]
+    volumes:
+      - ./samples/webhook/receiver.py:/app/receiver.py:ro
