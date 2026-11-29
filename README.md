@@ -1,6 +1,8 @@
-# FFI Hub runtime
+# FFI Hub Runtime
 
-Run the published [FFI Hub](https://github.com/bsab-ffi/ffi-hub) container without building the Java source. This repository contains Docker Compose scenarios, configuration, and sample messages. It does not contain the application or its Docker build.
+This repository exists solely to help you understand FFI through runnable examples. It is not intended for production or production-like environments.
+
+Use the Docker Compose scenarios, configuration, and sample messages below to explore how requests, responses, contracts, and webhooks work.
 
 The repository and container image are currently private. You need access to both before using the commands below. The examples use local development identity; they are intended for testing on one machine.
 
@@ -9,7 +11,7 @@ The repository and container image are currently private. You need access to bot
 - Docker with Compose v2
 - curl
 - jq for inspecting responses and following the two-hub walkthrough
-- Access to the private `ghcr.io/bsab-ffi/ffi-hub` package
+- Access to the private container image used by the Compose scenarios
 
 Sign in to GHCR with a GitHub personal access token (classic) that has `read:packages` and access to the package. Keep the token outside this repository:
 
@@ -19,11 +21,11 @@ export GHCR_TOKEN=your-token
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_USER" --password-stdin
 ```
 
-Compose uses `ghcr.io/bsab-ffi/ffi-hub:main` by default. Set `FFI_HUB_IMAGE` to use a specific image tag or a local image. The `main` tag changes as new builds are published; pin a version or digest for repeatable deployments.
+The Compose files specify a default image. Set `FFI_HUB_IMAGE` to try another image or tag.
 
 Run the commands from this repository's root. All host ports bind to `127.0.0.1`, because the internal administration API does not have authentication in this version.
 
-## Scenario 1: one hub
+## Scenario 1: One Hub
 
 This runs one container on port 8080. It stores metadata in an H2 database and payload files in a named Docker volume. Its default entity ID is `hub.test`; anonymous development calls resolve to `demo.test`.
 
@@ -135,7 +137,7 @@ The two response IDs are local to their respective hubs. The fixed `clientRefere
 
 Stop both hubs with `docker compose -f compose.two-hubs.yaml down`.
 
-## Scenario 3: webhook receiver
+## Scenario 3: Webhook Receiver
 
 Add a small Python receiver to the single-hub scenario. The receiver prints webhook JSON to its container logs and returns HTTP 204. The hub sends metadata events when activity occurs.
 
@@ -150,11 +152,11 @@ In another terminal, create the single-hub contract and send its sample request 
 docker compose -f compose.yaml -f compose.webhook.yaml down
 ```
 
-## Configuration and data
+## Configuration and Data
 
 The two-hub YAML files show how to set the local `entity-id`, caller token mapping (`dev-callers`), outbound credential (`dev-token`), and remote `entities` URLs. The tokens in those files are deliberately simple development values. External Core and Contract requests to these two hubs require the relevant bearer token. Internal administration methods are unauthenticated and must remain on a trusted network.
 
-Set `FFI_HUB_PORT`, `BANK_A_PORT`, or `BANK_B_PORT` before running Compose to change host ports. The running hub's Swagger UI describes its Core, Contract, and internal APIs. Additional configuration and implementation details are in the private application repository, for users who have access to it.
+Set `FFI_HUB_PORT`, `BANK_A_PORT`, or `BANK_B_PORT` before running Compose to change host ports. The running hub's Swagger UI describes its Core, Contract, and internal APIs.
 
 H2 metadata and payload files are stored under `/data` in Docker named volumes. `docker compose down` preserves them. To delete **all data for a scenario**, stop it and add `-v`:
 
@@ -165,4 +167,4 @@ docker compose -f compose.two-hubs.yaml down -v
 
 These commands remove the volumes of the specified scenario. Use them only when you want a fresh demo, including fresh contracts and request IDs.
 
-The image currently bundles schemas for `ConnectivityCheck` version 1. Other message types need their own schema files. These examples use H2 and file storage; external PostgreSQL, MinIO, OAuth, and TLS deployment scenarios are not included in this runtime version.
+These examples use `ConnectivityCheck` version 1, local H2 and file storage, development tokens, and no OAuth or TLS.
