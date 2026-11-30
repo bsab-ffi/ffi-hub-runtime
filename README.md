@@ -244,7 +244,7 @@ docker compose -f compose.yaml -f compose.webhook.yaml up -d
 docker compose -f compose.yaml -f compose.webhook.yaml logs -f webhook
 ```
 
-In another terminal, create the single-hub contract and send its sample request as in scenario 1. The receiver should log an `ffi.request.received` event. Webhook receivers should deduplicate deliveries by `eventId`.
+In another terminal, create the single-hub contract and send its sample request as in scenario 1. The receiver should log an `ffi.request.received` event containing `messageType: ConnectivityCheck` and `messageTypeVersion: 1`. Each event also includes `eventId`, `type`, `hubRequestId`, and `hubResponseId` (empty for request events). Webhook receivers should deduplicate deliveries by `eventId`.
 
 ```sh
 docker compose -f compose.yaml -f compose.webhook.yaml down
