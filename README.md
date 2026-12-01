@@ -15,6 +15,10 @@ The repository and container image are currently private. You need access to bot
 - jq for inspecting responses and following the two-hub walkthrough
 - Access to the private container image used by the Compose scenarios
 
+### Windows
+
+Run the examples in a WSL 2 Ubuntu terminal with Docker Desktop's Linux container engine and WSL integration enabled for Ubuntu. The command blocks use Bash syntax and tools such as `awk` and `seq`; they cannot be pasted directly into PowerShell. Install the command-line tools in Ubuntu with `sudo apt update && sudo apt install -y curl jq`, then clone this repository into your WSL home directory and run the commands from its root. Check that `docker compose version` works in the same terminal before starting a scenario.
+
 Sign in to GHCR with a GitHub personal access token (classic) that has `read:packages` and access to the package. Keep the token outside this repository:
 
 ```sh
