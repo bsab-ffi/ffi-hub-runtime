@@ -6,7 +6,7 @@ Use the Docker Compose scenarios, configuration, and sample messages below to ex
 
 For method-by-method failures, see the [error status scenarios](scenarios/error-statuses/README.md). They cover the external Core and Contract APIs without DELETE requests.
 
-The repository and container image are currently private. You need access to both before using the commands below. The examples use local development identity; they are intended for testing on one machine.
+The repository and container image are currently private. You need access to both before using the commands below. The main examples use local development identity; they are intended for testing on one machine. To try signed bearer tokens, follow the separate [JWT scenario](scenarios/jwt/README.md).
 
 ## Prerequisites
 
@@ -271,4 +271,4 @@ docker compose -f compose.two-hubs.yaml down -v
 
 These commands remove the volumes of the specified scenario. Use them only when you want a fresh demo, including fresh contracts and request IDs.
 
-These examples use `ConnectivityCheck` version 1, local H2 and file storage, development tokens, and no OAuth or TLS.
+The main examples use `ConnectivityCheck` version 1, local H2 and file storage, development tokens, and no OAuth or TLS. The JWT scenario verifies a prepared token directly at the API; it does not simulate OAuth token issuance or a gateway.
