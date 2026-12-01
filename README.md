@@ -4,6 +4,8 @@ This repository exists solely to help you understand FFI through runnable exampl
 
 Use the Docker Compose scenarios, configuration, and sample messages below to explore how requests, responses, contracts, and webhooks work.
 
+For method-by-method failures, see the [error status scenarios](scenarios/error-statuses/README.md). They cover the external Core and Contract APIs without DELETE requests.
+
 The repository and container image are currently private. You need access to both before using the commands below. The examples use local development identity; they are intended for testing on one machine.
 
 ## Prerequisites
