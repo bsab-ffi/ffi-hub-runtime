@@ -254,16 +254,30 @@ curl -i -X PUT "http://localhost:8082/internal/v1/outgoing-requests/$B_REQUEST_I
   --data-binary @samples/connectivity-check/request.json
 ```
 
-The send runs asynchronously. Find the matching request on Bank A by its FFI request ID. Bank A's local `hubRequestId` differs from Bank B's:
+The send runs asynchronously. Wait for Bank B to receive the FFI request ID,
+then find the matching request on Bank A. Bank A's local `hubRequestId` differs
+from Bank B's:
 
 ```sh
-FFI_REQUEST_ID=$(curl -fsS "http://localhost:8082/internal/v1/outgoing-requests/$B_REQUEST_ID" | jq -er .ffiRequestId)
-A_REQUEST_ID=$(curl -fsS http://localhost:8081/internal/v1/incoming-requests \
-  | jq -r --arg id "$FFI_REQUEST_ID" '.[] | select(.ffiRequestId == $id) | .hubRequestId')
+FFI_REQUEST_ID=
+for attempt in $(seq 1 30); do
+  FFI_REQUEST_ID=$(curl -fsS "http://localhost:8082/internal/v1/outgoing-requests/$B_REQUEST_ID" \
+    | jq -r '.ffiRequestId // empty')
+  [ -n "$FFI_REQUEST_ID" ] && break
+  sleep 1
+done
+
+A_REQUEST_ID=
+if [ -n "$FFI_REQUEST_ID" ]; then
+  A_REQUEST_ID=$(curl -fsS http://localhost:8081/internal/v1/incoming-requests \
+    | jq -r --arg id "$FFI_REQUEST_ID" '.[] | select(.ffiRequestId == $id) | .hubRequestId')
+fi
 echo "$A_REQUEST_ID"
 ```
 
-If `A_REQUEST_ID` is empty, check Bank B's request state and retry after delivery. Create a successful response on Bank A, then upload its payload using the returned local `hubResponseId`:
+If either ID is empty, check Bank B's request state and retry after delivery.
+Create a successful response on Bank A, then upload its payload using the
+returned local `hubResponseId`:
 
 ```sh
 A_RESPONSE_ID=$(curl -fsS "http://localhost:8081/internal/v1/incoming-requests/$A_REQUEST_ID/responses" \
@@ -276,7 +290,7 @@ curl -i -X PUT "http://localhost:8081/internal/v1/outgoing-responses/$A_RESPONSE
   --data-binary @samples/connectivity-check/response.json
 ```
 
-Bank B polls for the response. Wait until it appears, then acknowledge it internally. If the response does not arrive within 30 seconds, check Bank A's response and the two hub logs before retrying. An empty list (`[]`) means Bank B has no response yet.
+Bank B polls for the response. Wait until it appears, then acknowledge it internally. The acknowledgment returns HTTP 202 because Bank B queues delivery to Bank A. If the response does not arrive within 30 seconds, check Bank A's response and the two hub logs before retrying. An empty list (`[]`) means Bank B has no response yet.
 
 ```sh
 B_RESPONSE_ID=
