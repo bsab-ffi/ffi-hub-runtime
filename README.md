@@ -42,7 +42,7 @@ docker compose logs -f hub
 
 Open the [Swagger UI](http://localhost:8080/swagger-ui/index.html) and select **FFI Hub API v1**, **FFI Hub Core API v5**, or **FFI Hub Contract API v3**. Press Ctrl+C to leave the log stream; the container keeps running.
 
-Create the bilateral contract that allows `demo.test` to send `ConnectivityCheck` version 1 to `hub.test`. Do this once per data volume; both flows below use the same contract:
+Create the bilateral contract that allows `demo.test` to send `ConnectivityCheck` version 1 to `hub.test`. Do this once per data volume; all three flows below use the same contract:
 
 ```sh
 curl -i http://localhost:8080/internal/v1/contracts \
@@ -164,6 +164,65 @@ if [ -n "$B_FFI_RESPONSE_ID" ]; then
 fi
 ```
 
+### Flow C: Client reports response validation failure
+
+Send a valid request and read it through the internal API. The internal system
+then publishes a `SUCCESS` response whose JSON is missing the required
+`connectivityCheckReference` field. The hub stores the payload without
+message-type validation; the external client detects the error when it reads
+the response.
+
+```sh
+C_FFI_REQUEST_ID=$(curl -fsS -D - -o /dev/null http://localhost:8080/core/v5/requests \
+  -H 'Content-Type: application/json' \
+  -H 'X-FFI-MessageType: ConnectivityCheck' \
+  -H 'X-FFI-MessageTypeVersion: 1' \
+  --data-binary @samples/single/request.json \
+  | awk 'tolower($1) == "x-ffi-requestid:" { sub(/\r$/, "", $2); print $2 }')
+echo "$C_FFI_REQUEST_ID"
+
+C_HUB_REQUEST_ID=$(curl -fsS http://localhost:8080/internal/v1/incoming-requests \
+  | jq -er --arg id "$C_FFI_REQUEST_ID" '.[] | select(.ffiRequestId == $id) | .hubRequestId')
+curl -fsS "http://localhost:8080/internal/v1/incoming-requests/$C_HUB_REQUEST_ID/payload" | jq .
+
+C_HUB_RESPONSE_ID=$(curl -fsS "http://localhost:8080/internal/v1/incoming-requests/$C_HUB_REQUEST_ID/responses" \
+  -H 'Content-Type: application/json' \
+  -d '{"processingResult":"SUCCESS"}' | jq -er .hubResponseId)
+
+curl -i -X PUT "http://localhost:8080/internal/v1/outgoing-responses/$C_HUB_RESPONSE_ID/payload" \
+  -H 'Content-Type: application/json' \
+  --data-binary @samples/single/response-invalid.json
+```
+
+Poll for the response, then read it as the external client. The response itself
+has `X-FFI-ProcessingResult: SUCCESS`; the following `ERROR` acknowledgment
+reports that the **client could not validate the response payload**. An FFI
+`ErrorPayload` in `application/json` accompanies the acknowledgment.
+
+```sh
+C_FFI_RESPONSE_ID=
+for attempt in $(seq 1 30); do
+  C_FFI_RESPONSE_ID=$(curl -fsS http://localhost:8080/core/v5/responses \
+    | jq -r --arg id "$C_FFI_REQUEST_ID" '[.[] | select(.requestId == $id) | .responseId][0] // empty')
+  [ -n "$C_FFI_RESPONSE_ID" ] && break
+  sleep 1
+done
+
+if [ -n "$C_FFI_RESPONSE_ID" ]; then
+  curl -i "http://localhost:8080/core/v5/responses/$C_FFI_RESPONSE_ID"
+  curl -i -X POST "http://localhost:8080/core/v5/responses/$C_FFI_RESPONSE_ID/acknowledge" \
+    -H 'X-FFI-ProcessingResult: ERROR' \
+    -H 'Content-Type: application/json' \
+    --data-binary '{"type":"ffi.message-validation.message-type-validation-failed","detail":"ConnectivityCheck response is missing connectivityCheckReference"}'
+else
+  echo 'No response found; check the response upload and hub logs.' >&2
+fi
+```
+
+The hub currently marks this response as acknowledged but does not retain or
+expose the client's `ErrorPayload` body to the internal system. This flow
+demonstrates the external FFI acknowledgment request.
+
 Stop this scenario with `docker compose down`. The named volume and its data remain available for the next start.
 
 ## Scenario 2: Bank B sends to Bank A
@@ -255,6 +314,62 @@ In another terminal, create the single-hub contract and send its sample request 
 ```sh
 docker compose -f compose.yaml -f compose.webhook.yaml down
 ```
+
+## Add a message type
+
+Use a message type and version whose specification is available to the systems
+that create and process it. The hub needs no schema files or code changes: it
+stores and forwards nonempty JSON or XML payloads as bytes. The participating
+systems are responsible for validating the message-type content.
+
+To try a type in the one-hub scenario:
+
+1. Copy `samples/single/contract.json` to your own contract file. Keep
+   `providerId: hub.test` and `consumerId: demo.test`. Give the document a new
+   UUID in `contractId` and a `modifiedDate` later than the existing contract's,
+   but not in the future. Keep the existing `ConnectivityCheck` entry if it
+   should remain permitted.
+2. Add an entry to `messageTypes` for the new type. For example, a local demo
+   type could use:
+
+   ```json
+   {
+     "messageType": "TransactionInquiry",
+     "businessContact": "business@hub.test",
+     "responseTime": "PT1H",
+     "createDate": "2025-01-01T00:00:00Z",
+     "modifiedDate": "2025-01-01T00:00:00Z",
+     "messageTypeVersions": ["1"]
+   }
+   ```
+
+3. Store the new contract through the internal API. Existing contract
+   documents are immutable; the latest applicable revision for the same
+   provider and consumer becomes active.
+
+   ```sh
+   curl -i http://localhost:8080/internal/v1/contracts \
+     -H 'Content-Type: application/json' \
+     --data-binary @my-contract.json
+   ```
+
+4. Send a request using the type and version from that contract. Replace the
+   example body with a message that your internal system knows how to process.
+
+   ```sh
+   curl -i http://localhost:8080/core/v5/requests \
+     -H 'Content-Type: application/json' \
+     -H 'X-FFI-MessageType: TransactionInquiry' \
+     -H 'X-FFI-MessageTypeVersion: 1' \
+     --data-binary '{"example":"hello"}'
+   ```
+
+A `202` means the hub accepted and stored the request, not that its content
+passed message-type validation. Read it through the internal API and validate
+it in the receiving system. If it fails there, that system can select
+`MESSAGE_TYPE_VALIDATION_FAILED` when creating a technical response. Outbound
+requests and successful responses should likewise be validated by the system
+that creates them before they are uploaded to the hub.
 
 ## Configuration and Data
 

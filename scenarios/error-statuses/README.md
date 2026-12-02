@@ -56,7 +56,7 @@ curl -fsS "$ERROR_BASE/internal/v1/contracts" \
 
 ### Submitting requests
 
-The Core POST needs both FFI message headers. A missing header or a payload that fails the bundled ConnectivityCheck schema returns `400`. A message type absent from the contract returns `403`.
+The Core POST needs both FFI message headers. A missing header or an empty body returns `400`. A message type absent from the contract returns `403`. The hub does not validate message-type payload content; an internal system may report a content failure later through a technical response.
 
 ```sh
 curl -sSi "$ERROR_BASE/core/v5/requests" \
@@ -68,7 +68,7 @@ curl -sSi "$ERROR_BASE/core/v5/requests" \
   -H 'Content-Type: application/json' \
   -H 'X-FFI-MessageType: ConnectivityCheck' \
   -H 'X-FFI-MessageTypeVersion: 1' \
-  -d '{"connectivityCheckReference":"MISSING-TIMESTAMP"}'
+  --data-binary ''
 
 curl -sSi "$ERROR_BASE/core/v5/requests" \
   -H 'Content-Type: application/json' \
@@ -102,7 +102,7 @@ ERROR_HUB_RESPONSE_ID=$(curl -fsS "$ERROR_BASE/internal/v1/incoming-requests/$ER
   -d '{"processingResult":"SUCCESS"}' | jq -er .hubResponseId)
 ```
 
-Create a schema-valid JSON response larger than 2 KiB by adding harmless whitespace. The hub stores the original bytes. Its external GET then returns `413` unless the caller accepts gzip.
+Create a JSON response larger than 2 KiB by adding harmless whitespace. The hub stores the original bytes. Its external GET then returns `413` unless the caller accepts gzip.
 
 ```sh
 ERROR_LARGE_RESPONSE=$(mktemp)
