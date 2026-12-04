@@ -1,0 +1,21 @@
+services:
+  hub:
+    environment:
+      FFI_HUB_WEBHOOK_URL: http://forms:3001/api/webhooks/ffi-events
+
+  forms:
+    image: ${FFI_HUB_FORMS_IMAGE:-ghcr.io/bsab-ffi/ffi-hub-forms:main}
+    depends_on:
+      - hub
+    ports:
+      - "127.0.0.1:${FFI_HUB_FORMS_PORT:-3001}:3001"
+    environment:
+      FFI_HUB_URL: http://hub:8080
+      FORMS_DATA_DIR: /data
+      FORMS_CATALOG_DIR: /catalog
+    volumes:
+      - forms-data:/data
+      - ./catalog:/catalog:ro
+
+volumes:
+  forms-data:

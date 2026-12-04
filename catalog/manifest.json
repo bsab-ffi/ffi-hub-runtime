@@ -1,0 +1,11 @@
+[
+  {
+    "messageType": "ConnectivityCheck",
+    "version": "1",
+    "label": "Connectivity Check",
+    "description": "A small request and response for checking a connection.",
+    "requestSchema": "ConnectivityCheck/request.schema.json",
+    "responseSchema": "ConnectivityCheck/response.schema.json",
+    "convention": "ConnectivityCheck/convention.md"
+  }
+]

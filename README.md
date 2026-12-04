@@ -6,20 +6,20 @@ Use the Docker Compose scenarios, configuration, and sample messages below to ex
 
 For method-by-method failures, see the [error status scenarios](scenarios/error-statuses/README.md). They cover the external Core and Contract APIs without DELETE requests.
 
-The repository and container image are currently private. You need access to both before using the commands below. The main examples use local development identity; they are intended for testing on one machine. To try signed bearer tokens, follow the separate [JWT scenario](scenarios/jwt/README.md).
+The main examples use local development identity; they are intended for testing on one machine. To try signed bearer tokens, follow the separate [JWT scenario](scenarios/jwt/README.md).
 
 ## Prerequisites
 
 - Docker with Compose v2
 - curl
 - jq for inspecting responses and following the two-hub walkthrough
-- Access to the private container image used by the Compose scenarios
+- Access to the container images used by the Compose scenarios; the optional Forms image may require GHCR login
 
 ### Windows
 
 Run the examples in a WSL 2 Ubuntu terminal with Docker Desktop's Linux container engine and WSL integration enabled for Ubuntu. The command blocks use Bash syntax and tools such as `awk` and `seq`; they cannot be pasted directly into PowerShell. Install the command-line tools in Ubuntu with `sudo apt update && sudo apt install -y curl jq`, then clone this repository into your WSL home directory and run the commands from its root. Check that `docker compose version` works in the same terminal before starting a scenario.
 
-Sign in to GHCR with a GitHub personal access token (classic) that has `read:packages` and access to the package. Keep the token outside this repository:
+If an image is private, sign in to GHCR with a GitHub personal access token (classic) that has `read:packages` and access to the package. Keep the token outside this repository:
 
 ```sh
 export GITHUB_USER=your-github-user
@@ -27,7 +27,7 @@ export GHCR_TOKEN=your-token
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_USER" --password-stdin
 ```
 
-The Compose files specify a default image. Set `FFI_HUB_IMAGE` to try another image or tag.
+The Compose files specify default images. Set `FFI_HUB_IMAGE` or `FFI_HUB_FORMS_IMAGE` to try another image or tag.
 
 Run the commands from this repository's root. All host ports bind to `127.0.0.1`, because the internal administration API does not have authentication in this version.
 
@@ -49,6 +49,24 @@ curl -i http://localhost:8080/internal/v1/contracts \
   -H 'Content-Type: application/json' \
   --data-binary @samples/single/contract.json
 ```
+
+### Optional Forms interface
+
+Add Forms to this one-hub scenario with a Compose overlay. It configures the hub's webhook to deliver events to Forms, connects Forms to the hub's internal API on the Compose network, and mounts this repository's `catalog/` read-only. Hub and Forms each keep their own data volume. The Hub's internal API remains bound to localhost on the host; this demo has no internal API authentication.
+
+```sh
+docker compose -f compose.yaml -f compose.forms.yaml pull
+docker compose -f compose.yaml -f compose.forms.yaml up -d
+curl -fsS http://localhost:3001/api/health | jq .
+```
+
+Open **http://localhost:3001**. After creating the contract above, use Flow A's first request-sending command to place a request in the Inbox. You can read its payload, validate it against the catalog schema, and create its response in Forms instead of running Flow A's internal response commands. The response is still available through the external Core API as shown below. Webhook events appear in the Activity view. Forms reads schemas and convention Markdown from `catalog/` at runtime; changes to these files do not require a new image or container restart.
+
+Set `FFI_HUB_FORMS_IMAGE` to use another Forms image and `FFI_HUB_FORMS_PORT` to change the localhost port. If you have already started the base scenario, the `up -d` command above recreates the hub to add the webhook configuration while retaining its named volume. Use this overlay separately from `compose.webhook.yaml`, since the hub has one webhook destination.
+
+The `pull` step updates cached `main` images. An older Hub image lists only unanswered incoming requests, so answered requests disappear from the Forms Inbox even though their responses are still stored. Skip `pull` when using locally built images through the image variables.
+
+To stop both services, run `docker compose -f compose.yaml -f compose.forms.yaml down`. Their named volumes remain. To return to the hub alone, run `docker compose up -d` afterward.
 
 Run each flow in one terminal so its shell variables remain available.
 
@@ -377,6 +395,8 @@ To try a type in the one-hub scenario:
      -H 'X-FFI-MessageTypeVersion: 1' \
      --data-binary '{"example":"hello"}'
    ```
+
+To use the new type in Forms, also create `catalog/<MessageType>/` with draft-07 `request.schema.json` and `response.schema.json`, plus optional `convention.md`. Add an entry with the exact, case-sensitive message type and version to `catalog/manifest.json`, pointing to those files. The directory name must match the contract's `messageType`. Save the schema files before changing the manifest; replace the manifest atomically when scripting updates. Forms picks up catalog changes during its periodic refresh without a rebuild or restart. The convention is shown to the case worker for manual review; Forms validates against the JSON Schemas.
 
 A `202` means the hub accepted and stored the request, not that its content
 passed message-type validation. Read it through the internal API and validate
