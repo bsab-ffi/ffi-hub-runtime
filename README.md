@@ -68,16 +68,18 @@ The `pull` step updates cached `main` images. An older Hub image lists only unan
 
 To stop both services, run `docker compose -f compose.yaml -f compose.forms.yaml down`. Their named volumes remain. To return to the hub alone, run `docker compose up -d` afterward.
 
-### Optional monitoring dashboard
+### Optional metrics and logs
 
-Add Prometheus and Grafana to the one-hub scenario with a Compose overlay and profile. The overlay enables `/actuator/prometheus` on the hub; the base scenario leaves it unexposed:
+Add Prometheus, Loki, Alloy, and Grafana to the one-hub scenario with a Compose overlay and profile. The overlay enables `/actuator/prometheus`; the base scenario leaves the metrics endpoint unexposed. The Hub writes structured JSON console logs in every scenario:
 
 ```sh
 docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring up -d
 curl -fsS http://localhost:8080/actuator/prometheus | head
 ```
 
-Open Grafana at **http://localhost:3000** and select **FFI Hub / FFI Hub operations**. Prometheus is available at **http://localhost:9090**; its **Status → Target health** page should show `ffi-hub` as UP. The dashboard shows HTTP request rates, HTTP errors and response times per route, plus outcomes of outgoing requests, acknowledgements and webhooks. Delivery panels remain empty until those actions occur. An FFI response with `processingResult=ERROR` is not counted as an HTTP error.
+Open Grafana at **http://localhost:3000** and select **FFI Hub / FFI Hub operations** for metrics or **FFI Hub / FFI Hub request logs** for troubleshooting. Prometheus is available at **http://localhost:9090**; its **Status → Target health** page should show `ffi-hub` as UP. The operations dashboard shows HTTP request rates, HTTP errors and response times per route, plus outcomes of outgoing requests, acknowledgements and webhooks. Delivery panels remain empty until those actions occur. An FFI response with `processingResult=ERROR` is not counted as an HTTP error.
+
+After running a request flow below, paste its `A_HUB_REQUEST_ID` (or another hub request ID) into the **Request or trace ID** field on the logs dashboard. This finds the local request's lifecycle events, including asynchronous worker and webhook events. You can also search by FFI request/response ID or `X-FFI-TraceId`. The FFI trace ID identifies one HTTP interaction, while the hub request ID links events across the local request lifecycle. Loki is available on localhost port 3100 if you want to test its API directly. Hub logs include IDs and state changes, but not payloads or bearer tokens.
 
 To test the locally built Hub image before it is published, build it in the sibling `ffi-hub` repository and start the overlay with that image:
 
@@ -86,7 +88,9 @@ docker build -t ffi-hub:monitoring ../ffi-hub
 FFI_HUB_IMAGE=ffi-hub:monitoring docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring up -d
 ```
 
-This overlay can also be combined with `compose.forms.yaml`. Stop the monitored scenario with `docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring down`. The named volumes retain Prometheus and Grafana data until you explicitly remove them with `down -v`. Host ports bind to `127.0.0.1`; the metrics endpoint is also reachable on the Compose network.
+This overlay can also be combined with `compose.forms.yaml`. Stop the monitored scenario with `docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring down`. The named volumes retain Prometheus, Loki, Alloy and Grafana data until you explicitly remove them with `down -v`. Host ports bind to `127.0.0.1`; the metrics endpoint is also reachable on the Compose network. Alloy reads the local Docker socket to collect Hub logs, so use this profile only on a trusted development machine.
+
+When running the Hub natively, its structured JSON logs appear in the terminal. The Docker collector in this Compose profile only reads the Hub container's logs.
 
 Run each flow in one terminal so its shell variables remain available.
 
