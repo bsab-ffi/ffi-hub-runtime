@@ -68,6 +68,26 @@ The `pull` step updates cached `main` images. An older Hub image lists only unan
 
 To stop both services, run `docker compose -f compose.yaml -f compose.forms.yaml down`. Their named volumes remain. To return to the hub alone, run `docker compose up -d` afterward.
 
+### Optional monitoring dashboard
+
+Add Prometheus and Grafana to the one-hub scenario with a Compose overlay and profile. The overlay enables `/actuator/prometheus` on the hub; the base scenario leaves it unexposed:
+
+```sh
+docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring up -d
+curl -fsS http://localhost:8080/actuator/prometheus | head
+```
+
+Open Grafana at **http://localhost:3000** and select **FFI Hub / FFI Hub operations**. Prometheus is available at **http://localhost:9090**; its **Status → Target health** page should show `ffi-hub` as UP. The dashboard shows HTTP request rates, HTTP errors and response times per route, plus outcomes of outgoing requests, acknowledgements and webhooks. Delivery panels remain empty until those actions occur. An FFI response with `processingResult=ERROR` is not counted as an HTTP error.
+
+To test the locally built Hub image before it is published, build it in the sibling `ffi-hub` repository and start the overlay with that image:
+
+```sh
+docker build -t ffi-hub:monitoring ../ffi-hub
+FFI_HUB_IMAGE=ffi-hub:monitoring docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring up -d
+```
+
+This overlay can also be combined with `compose.forms.yaml`. Stop the monitored scenario with `docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring down`. The named volumes retain Prometheus and Grafana data until you explicitly remove them with `down -v`. Host ports bind to `127.0.0.1`; the metrics endpoint is also reachable on the Compose network.
+
 Run each flow in one terminal so its shell variables remain available.
 
 ### Flow A: Successful response
