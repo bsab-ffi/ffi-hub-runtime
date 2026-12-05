@@ -64,6 +64,21 @@ Open **http://localhost:3001**. After creating the contract above, use Flow A's 
 
 Set `FFI_HUB_FORMS_IMAGE` to use another Forms image and `FFI_HUB_FORMS_PORT` to change the localhost port. If you have already started the base scenario, the `up -d` command above recreates the hub to add the webhook configuration while retaining its named volume. Use this overlay separately from `compose.webhook.yaml`, since the hub has one webhook destination.
 
+#### AI assistance in Forms
+
+Forms and its AI connection run inside the Compose scenario. Copy `.env.example` to `.env` in this repository and configure one provider there; `.env` is ignored by Git. The configured model receives the message content, its schema and convention when a case worker asks a question. Response review sends the request, proposed response and convention. Review findings are advisory: the case worker can edit the response or explicitly send it anyway. Without a configured model, Forms still validates JSON Schema and requires manual review and confirmation before sending a response.
+
+For OpenAI, set `FORMS_AI_PROVIDER=openai`, `FORMS_AI_MODEL` and `FORMS_AI_API_KEY` in `.env`, then run the Forms overlay commands above. No AI service container is needed. The key stays on the Forms server; it is not sent to the browser. Ensure the Forms image includes AI support; set `FFI_HUB_FORMS_IMAGE` if you are testing a newer local or published image.
+
+For a local model, set `FORMS_AI_PROVIDER=ollama`, `FORMS_AI_MODEL` to the model you will pull, and `FORMS_AI_BASE_URL=http://ollama:11434` in `.env`. Then start Ollama alongside Hub and Forms:
+
+```sh
+docker compose -f compose.yaml -f compose.forms.yaml --profile ai-local up -d
+docker compose -f compose.yaml -f compose.forms.yaml exec ollama ollama pull your-model
+```
+
+Replace `your-model` in the pull command with the same model name used in `.env`. Ollama stores downloaded models in its own named volume. The service is reachable only on the Compose network; it does not publish a host port. Stop this scenario with `docker compose -f compose.yaml -f compose.forms.yaml --profile ai-local down`. Choose a model that your machine can run; the first download and inference may take time. [Ollama's Docker instructions](https://github.com/ollama/ollama/blob/main/docs/docker.mdx) describe the container image and model commands.
+
 The `pull` step updates cached `main` images. An older Hub image lists only unanswered incoming requests, so answered requests disappear from the Forms Inbox even though their responses are still stored. Skip `pull` when using locally built images through the image variables.
 
 To stop both services, run `docker compose -f compose.yaml -f compose.forms.yaml down`. Their named volumes remain. To return to the hub alone, run `docker compose up -d` afterward.
