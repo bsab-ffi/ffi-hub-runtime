@@ -25,7 +25,7 @@ For the full setup, configure the Hub webhook to Forms when starting it:
 FFI_HUB_WEBHOOK_URL=http://forms:3001/api/webhooks/ffi-events docker compose --profile full up -d
 ```
 
-Open [Hub Swagger UI](http://localhost:8080/swagger-ui/index.html). The full setup also provides [Forms](http://localhost:8081), [Admin](http://localhost:8082), and [Grafana](http://localhost:3000). All published ports bind to localhost. If Forms or Admin images are private, sign in to GHCR before starting the full setup. [Full setup details](#full-setup-details) explain image updates, AI, monitoring, and stopping services.
+Open [Hub Swagger UI](http://localhost:8080/swagger-ui/index.html). The full setup also provides [Forms](http://localhost:8081), [Admin](http://localhost:8082), and [Grafana](http://localhost:3000). All published ports bind to localhost. [Full setup details](#full-setup-details) explain image updates, AI, monitoring, and stopping services.
 
 Register the contract once per Hub data volume. It allows `demo.test` to send `ConnectivityCheck` version 1 to `hub.test`:
 
@@ -224,14 +224,6 @@ The Compose file uses GHCR `main` images by default. Pull updated images before 
 
 ```sh
 docker compose --profile full pull
-```
-
-For a private package, authenticate with a GitHub personal access token (classic) with `read:packages` and access to the package. Keep the token outside this repository:
-
-```sh
-export GITHUB_USER=your-github-user
-export GHCR_TOKEN=your-token
-printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_USER" --password-stdin
 ```
 
 `FFI_HUB_IMAGE`, `FFI_HUB_FORMS_IMAGE`, and `FFI_HUB_ADMIN_IMAGE` select other images or tags, including locally built images. Host ports can be changed with `FFI_HUB_PORT`, `FFI_HUB_FORMS_PORT`, `FFI_HUB_ADMIN_PORT`, `FFI_HUB_GRAFANA_PORT`, `FFI_HUB_PROMETHEUS_PORT`, and `FFI_HUB_LOKI_PORT`. They all remain bound to `127.0.0.1`.
