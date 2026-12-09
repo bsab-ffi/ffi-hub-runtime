@@ -1,0 +1,21 @@
+meta {
+  name: Request with empty body
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/core/v5/requests
+  body: none
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-FFI-MessageType: ConnectivityCheck
+  X-FFI-MessageTypeVersion: 1
+}
+
+tests {
+  test("HTTP 400", function () { expect(res.getStatus()).to.equal(400); });
+}

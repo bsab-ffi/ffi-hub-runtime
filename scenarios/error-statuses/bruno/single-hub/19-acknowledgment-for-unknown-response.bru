@@ -1,0 +1,19 @@
+meta {
+  name: Acknowledgment for unknown response
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/core/v5/responses/00000000-0000-0000-0000-000000000001/acknowledge
+  body: none
+  auth: none
+}
+
+headers {
+  X-FFI-ProcessingResult: SUCCESS
+}
+
+tests {
+  test("HTTP 404", function () { expect(res.getStatus()).to.equal(404); });
+}

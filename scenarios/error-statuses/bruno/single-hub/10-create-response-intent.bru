@@ -1,0 +1,32 @@
+meta {
+  name: Create response intent
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/internal/v1/incoming-requests/{{hubRequestId}}/responses
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "processingResult": "SUCCESS"
+  }
+}
+
+
+
+tests {
+  test("HTTP 201", function () { expect(res.getStatus()).to.equal(201); });
+  test("Capture internal response ID", function () {
+    const id = res.getBody().hubResponseId;
+    expect(id).to.match(/^[0-9a-f-]{36}$/i);
+    bru.setVar("hubResponseId", id);
+  });
+}

@@ -1,0 +1,36 @@
+meta {
+  name: Create valid request
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/core/v5/requests
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-FFI-MessageType: ConnectivityCheck
+  X-FFI-MessageTypeVersion: 1
+}
+
+body:json {
+  {
+    "connectivityCheckReference": "SINGLE-RUNTIME-1",
+    "connectivityRequestText": "Connectivity check to the local hub",
+    "connectivityCheckTimestamp": "2025-01-01T00:00:00Z"
+  }
+}
+
+
+
+tests {
+  test("HTTP 202", function () { expect(res.getStatus()).to.equal(202); });
+  test("Capture external request ID", function () {
+    const id = res.getHeader("x-ffi-requestid");
+    expect(id).to.match(/^[0-9a-f-]{36}$/i);
+    bru.setVar("ffiRequestId", id);
+  });
+}

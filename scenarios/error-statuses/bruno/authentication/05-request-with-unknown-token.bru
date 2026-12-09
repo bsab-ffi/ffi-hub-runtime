@@ -1,0 +1,30 @@
+meta {
+  name: Request with unknown token
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/core/v5/requests
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer wrong-token
+  Content-Type: application/json
+  X-FFI-MessageType: ConnectivityCheck
+  X-FFI-MessageTypeVersion: 1
+}
+
+body:json {
+  {
+    "connectivityCheckReference": "SINGLE-RUNTIME-1",
+    "connectivityRequestText": "Connectivity check to the local hub",
+    "connectivityCheckTimestamp": "2025-01-01T00:00:00Z"
+  }
+}
+
+tests {
+  test("HTTP 401", function () { expect(res.getStatus()).to.equal(401); });
+}

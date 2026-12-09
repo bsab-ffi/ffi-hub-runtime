@@ -1,0 +1,19 @@
+meta {
+  name: Oversized response with gzip
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/core/v5/responses/{{ffiResponseId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept-Encoding: gzip
+}
+
+tests {
+  test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+}

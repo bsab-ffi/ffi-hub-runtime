@@ -1,0 +1,15 @@
+meta {
+  name: Response detail without token
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/core/v5/responses/00000000-0000-0000-0000-000000000001
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 401", function () { expect(res.getStatus()).to.equal(401); });
+}

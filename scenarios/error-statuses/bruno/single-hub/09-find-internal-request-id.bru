@@ -1,0 +1,22 @@
+meta {
+  name: Find internal request ID
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/internal/v1/incoming-requests
+  body: none
+  auth: none
+}
+
+
+
+tests {
+  test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+  test("Capture internal request ID", function () {
+    const item = res.getBody().find(x => x.ffiRequestId === bru.getVar("ffiRequestId"));
+    expect(item).to.exist;
+    bru.setVar("hubRequestId", item.hubRequestId);
+  });
+}

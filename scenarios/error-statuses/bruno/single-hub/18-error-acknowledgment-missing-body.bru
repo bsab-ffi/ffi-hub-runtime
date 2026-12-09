@@ -1,0 +1,19 @@
+meta {
+  name: Error acknowledgment missing body
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/core/v5/responses/{{ffiResponseId}}/acknowledge
+  body: none
+  auth: none
+}
+
+headers {
+  X-FFI-ProcessingResult: ERROR
+}
+
+tests {
+  test("HTTP 400", function () { expect(res.getStatus()).to.equal(400); });
+}

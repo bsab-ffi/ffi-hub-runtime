@@ -1,0 +1,22 @@
+meta {
+  name: Find external response ID
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/core/v5/responses
+  body: none
+  auth: none
+}
+
+
+
+tests {
+  test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+  test("Capture external response ID", function () {
+    const item = res.getBody().find(x => x.requestId === bru.getVar("ffiRequestId"));
+    expect(item).to.exist;
+    bru.setVar("ffiResponseId", item.responseId);
+  });
+}

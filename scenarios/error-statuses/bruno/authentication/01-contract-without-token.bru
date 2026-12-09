@@ -1,0 +1,15 @@
+meta {
+  name: Contract without token
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/contract/v3/contract
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 401", function () { expect(res.getStatus()).to.equal(401); });
+}

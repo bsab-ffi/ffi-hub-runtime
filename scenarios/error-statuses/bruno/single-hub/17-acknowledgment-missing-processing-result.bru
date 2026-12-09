@@ -1,0 +1,15 @@
+meta {
+  name: Acknowledgment missing processing result
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/core/v5/responses/{{ffiResponseId}}/acknowledge
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 400", function () { expect(res.getStatus()).to.equal(400); });
+}

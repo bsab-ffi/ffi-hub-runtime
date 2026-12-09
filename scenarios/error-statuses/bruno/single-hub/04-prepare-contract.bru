@@ -1,0 +1,42 @@
+meta {
+  name: Prepare contract
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/internal/v1/contracts
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "contractId": "1086d96e-13f0-48ba-a817-cad9d8614a47",
+    "createDate": "2025-01-01T00:00:00Z",
+    "modifiedDate": "2025-01-01T00:00:00Z",
+    "providerId": "hub.test",
+    "consumerId": "demo.test",
+    "technicalContact": "support@hub.test",
+    "messageTypes": [
+      {
+        "messageType": "ConnectivityCheck",
+        "businessContact": "business@hub.test",
+        "responseTime": "PT1H",
+        "createDate": "2025-01-01T00:00:00Z",
+        "modifiedDate": "2025-01-01T00:00:00Z",
+        "messageTypeVersions": [
+          "1"
+        ]
+      }
+    ]
+  }
+}
+
+tests {
+  test("HTTP 201", function () { expect(res.getStatus()).to.equal(201); });
+}

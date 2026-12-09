@@ -1,0 +1,15 @@
+meta {
+  name: Response unavailable after acknowledgment
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/core/v5/responses/{{ffiResponseId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 404", function () { expect(res.getStatus()).to.equal(404); });
+}

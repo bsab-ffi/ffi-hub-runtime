@@ -1,0 +1,19 @@
+meta {
+  name: Response detail denied for known caller
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/core/v5/responses/00000000-0000-0000-0000-000000000001
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer token-issued-to-bank-b
+}
+
+tests {
+  test("HTTP 403", function () { expect(res.getStatus()).to.equal(403); });
+}

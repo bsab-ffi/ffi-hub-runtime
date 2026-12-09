@@ -1,0 +1,15 @@
+meta {
+  name: Response with malformed ID
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/core/v5/responses/not-a-uuid
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 400", function () { expect(res.getStatus()).to.equal(400); });
+}

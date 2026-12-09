@@ -1,0 +1,28 @@
+meta {
+  name: Request without message type
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/core/v5/requests
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-FFI-MessageTypeVersion: 1
+}
+
+body:json {
+  {
+    "connectivityCheckReference": "SINGLE-RUNTIME-1",
+    "connectivityRequestText": "Connectivity check to the local hub",
+    "connectivityCheckTimestamp": "2025-01-01T00:00:00Z"
+  }
+}
+
+tests {
+  test("HTTP 400", function () { expect(res.getStatus()).to.equal(400); });
+}

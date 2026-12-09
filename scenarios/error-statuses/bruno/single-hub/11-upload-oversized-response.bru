@@ -1,0 +1,27 @@
+meta {
+  name: Upload oversized response
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{baseUrl}}/internal/v1/outgoing-responses/{{hubResponseId}}/payload
+  body: text
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:text {
+generated in pre-request script
+}
+
+script:pre-request {
+  req.setBody('{"connectivityCheckReference":"SINGLE-RUNTIME-1"' + ' '.repeat(2200) + '}');
+}
+
+tests {
+  test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+}

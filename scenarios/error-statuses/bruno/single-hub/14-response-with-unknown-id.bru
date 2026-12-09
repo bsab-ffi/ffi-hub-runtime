@@ -1,0 +1,15 @@
+meta {
+  name: Response with unknown ID
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/core/v5/responses/00000000-0000-0000-0000-000000000001
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP 404", function () { expect(res.getStatus()).to.equal(404); });
+}

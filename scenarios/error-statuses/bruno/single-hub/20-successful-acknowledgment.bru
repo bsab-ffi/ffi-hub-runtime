@@ -1,0 +1,19 @@
+meta {
+  name: Successful acknowledgment
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/core/v5/responses/{{ffiResponseId}}/acknowledge
+  body: none
+  auth: none
+}
+
+headers {
+  X-FFI-ProcessingResult: SUCCESS
+}
+
+tests {
+  test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+}

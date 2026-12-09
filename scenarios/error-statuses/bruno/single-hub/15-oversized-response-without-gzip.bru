@@ -1,0 +1,19 @@
+meta {
+  name: Oversized response without gzip
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/core/v5/responses/{{ffiResponseId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept-Encoding: identity
+}
+
+tests {
+  test("HTTP 413", function () { expect(res.getStatus()).to.equal(413); });
+}

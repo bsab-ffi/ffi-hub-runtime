@@ -1,5 +1,7 @@
 # Error status scenarios
 
+Prefer a graphical runner? The [Bruno collections](bruno/README.md) execute these cases as local, ordered tests. The commands below remain useful for inspecting each request and response manually.
+
 These commands explore error status codes returned by the external Core and Contract APIs. Internal API calls only prepare the data needed for those tests and are expected to succeed. Run the commands from the root of this repository, in the same terminal so the shell variables remain available. No DELETE request is used. Each Compose project has its own disposable volume; the commands do not use the data from the main scenarios.
 
 The examples use the current runtime behavior. A status listed in an API description does not necessarily have a safe, deterministic way to trigger it in this demo. In particular, polling rate limiting (`429`) is not enabled, and these scenarios do not induce infrastructure faults (`500`).

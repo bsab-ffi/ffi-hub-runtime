@@ -1,0 +1,19 @@
+meta {
+  name: Contract absent for known caller
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/contract/v3/contract
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer token-issued-to-bank-b
+}
+
+tests {
+  test("HTTP 404", function () { expect(res.getStatus()).to.equal(404); });
+}
