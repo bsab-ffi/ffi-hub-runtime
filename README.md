@@ -216,7 +216,7 @@ demonstrates the external FFI acknowledgment request.
 
 The `full` profile starts Forms and Admin against the same Hub internal API. Forms receives Hub webhook events, reads schemas and convention Markdown from `catalog/`, and keeps its own webhook-event volume. Admin shows request and response metadata, current states, and contracts; it does not fetch payloads. Both interfaces are local demo tools without sign-in.
 
-The full setup also starts Prometheus, Grafana, Loki, and Alloy. Open [Grafana](http://localhost:3000) and choose **FFI Hub operations** for request rates, HTTP errors, response times, and delivery outcomes, or **FFI Hub request logs** for troubleshooting by Hub request ID or `X-FFI-TraceId`. [Prometheus](http://localhost:9090) scrapes `/actuator/prometheus`; the endpoint is enabled on Hub in both setups. Loki listens on localhost port 3100. Alloy reads the local Docker socket to collect Hub logs, so run the full profile only on a trusted development machine. Logs contain IDs and state changes, but no payloads or bearer tokens.
+The full setup also starts Prometheus, Grafana, Loki, and Alloy. Open [Grafana](http://localhost:3000) and choose **FFI Hub operations** for request rates, HTTP errors, HTTP response times, and delivery outcomes; **FFI Hub exchanges** for incoming requests by message type and sender, the time to publish a response by message type, and technical errors by message type and sender; or **FFI Hub request logs** for troubleshooting by Hub request ID or `X-FFI-TraceId`. The exchanges dashboard counts new activity after the Hub starts recording these metrics; it does not reconstruct past exchanges. [Prometheus](http://localhost:9090) scrapes `/actuator/prometheus`; the endpoint is enabled on Hub in both setups. Loki listens on localhost port 3100. Alloy reads the local Docker socket to collect Hub logs, so run the full profile only on a trusted development machine. Logs contain IDs and state changes, but no payloads or bearer tokens.
 
 ### Images and AI
 
@@ -227,6 +227,13 @@ docker compose --profile full pull
 ```
 
 `FFI_HUB_IMAGE`, `FFI_HUB_FORMS_IMAGE`, and `FFI_HUB_ADMIN_IMAGE` select other images or tags, including locally built images. Host ports can be changed with `FFI_HUB_PORT`, `FFI_HUB_FORMS_PORT`, `FFI_HUB_ADMIN_PORT`, `FFI_HUB_GRAFANA_PORT`, `FFI_HUB_PROMETHEUS_PORT`, and `FFI_HUB_LOKI_PORT`. They all remain bound to `127.0.0.1`.
+
+To try a locally built Hub image before it is published, build it from the sibling `ffi-hub` repository and start this repository's full setup with that image:
+
+```sh
+docker build -t ffi-hub:local ../ffi-hub
+FFI_HUB_IMAGE=ffi-hub:local FFI_HUB_WEBHOOK_URL=http://forms:3001/api/webhooks/ffi-events docker compose --profile full up -d
+```
 
 Forms works without an AI provider: schema validation and manual review remain available. For OpenAI, copy `.env.example` to `.env` and set `FORMS_AI_PROVIDER=openai`, `FORMS_AI_MODEL`, and `FORMS_AI_API_KEY`. The Forms server reads the key; it does not send the key to the browser. The selected model receives message content, schemas, and conventions when used. AI findings are advisory, and the case worker can edit a response or explicitly send it anyway.
 
