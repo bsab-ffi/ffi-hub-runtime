@@ -5,8 +5,113 @@ services:
     image: ${FFI_HUB_IMAGE:-ghcr.io/bsab-ffi/ffi-hub:main}
     ports:
       - "127.0.0.1:${FFI_HUB_PORT:-8080}:8080"
+    environment:
+      FFI_HUB_WEBHOOK_URL: ${FFI_HUB_WEBHOOK_URL:-}
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
     volumes:
       - hub-data:/data
 
+  forms:
+    profiles: [full]
+    image: ${FFI_HUB_FORMS_IMAGE:-ghcr.io/bsab-ffi/ffi-hub-forms:main}
+    depends_on:
+      - hub
+    ports:
+      - "127.0.0.1:${FFI_HUB_FORMS_PORT:-8081}:3001"
+    environment:
+      FFI_HUB_URL: http://hub:8080
+      FORMS_DATA_DIR: /data
+      FORMS_CATALOG_DIR: /catalog
+      FORMS_AI_PROVIDER: ${FORMS_AI_PROVIDER:-off}
+      FORMS_AI_MODEL: ${FORMS_AI_MODEL:-}
+      FORMS_AI_BASE_URL: ${FORMS_AI_BASE_URL:-}
+      FORMS_AI_API_KEY: ${FORMS_AI_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - forms-data:/data
+      - ./catalog:/catalog:ro
+
+  admin:
+    profiles: [full]
+    image: ${FFI_HUB_ADMIN_IMAGE:-ghcr.io/bsab-ffi/ffi-hub-admin:main}
+    depends_on:
+      - hub
+    ports:
+      - "127.0.0.1:${FFI_HUB_ADMIN_PORT:-8082}:3002"
+    environment:
+      FFI_HUB_URL: http://hub:8080
+
+  prometheus:
+    profiles: [full]
+    image: prom/prometheus:v3.5.0
+    depends_on:
+      - hub
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    ports:
+      - "127.0.0.1:${FFI_HUB_PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    profiles: [full]
+    image: grafana/grafana:12.0.2
+    depends_on:
+      - prometheus
+      - loki
+    ports:
+      - "127.0.0.1:${FFI_HUB_GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./monitoring/grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./monitoring/grafana/ffi-hub-operations.json:/var/lib/grafana/dashboards/ffi-hub-operations.json:ro
+      - ./monitoring/grafana/ffi-hub-logs.json:/var/lib/grafana/dashboards/ffi-hub-logs.json:ro
+
+  loki:
+    profiles: [full]
+    image: grafana/loki:3.5.0
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "127.0.0.1:${FFI_HUB_LOKI_PORT:-3100}:3100"
+    volumes:
+      - ./monitoring/loki.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+
+  alloy:
+    profiles: [full]
+    image: grafana/alloy:v1.10.2
+    depends_on:
+      - loki
+    command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-ffi-hub-single}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy
+
+  ollama:
+    profiles: [ai-local]
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+    volumes:
+      - ollama-data:/root/.ollama
+
 volumes:
   hub-data:
+  forms-data:
+  prometheus-data:
+  grafana-data:
+  loki-data:
+  alloy-data:
+  ollama-data:

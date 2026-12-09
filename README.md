@@ -2,47 +2,32 @@
 
 This repository exists solely to help you understand FFI through runnable examples. It is not intended for production or production-like environments.
 
-Use the Docker Compose scenarios, configuration, and sample messages below to explore how requests, responses, contracts, and webhooks work.
+## Start here
 
-For method-by-method failures, see the [error status scenarios](scenarios/error-statuses/README.md). They cover the external Core and Contract APIs without DELETE requests.
-
-The main examples use local development identity; they are intended for testing on one machine. To try signed bearer tokens, follow the separate [JWT scenario](scenarios/jwt/README.md).
-
-## Prerequisites
-
-- Docker with Compose v2
-- curl
-- jq for inspecting responses and following the two-hub walkthrough
-- Access to the container images used by the Compose scenarios; the optional Forms image may require GHCR login
+Run commands from this repository's root. You need Docker Compose, `curl`, and `jq`.
 
 ### Windows
 
-Run the examples in a WSL 2 Ubuntu terminal with Docker Desktop's Linux container engine and WSL integration enabled for Ubuntu. The command blocks use Bash syntax and tools such as `awk` and `seq`; they cannot be pasted directly into PowerShell. Install the command-line tools in Ubuntu with `sudo apt update && sudo apt install -y curl jq`, then clone this repository into your WSL home directory and run the commands from its root. Check that `docker compose version` works in the same terminal before starting a scenario.
+Use a WSL 2 Ubuntu terminal with Docker Desktop's Linux container engine and WSL integration enabled. Clone this repository into your WSL home directory and install the command-line tools with `sudo apt update && sudo apt install -y curl jq`. Check that `docker compose version` works in the same terminal. The examples below use Bash syntax and cannot be pasted directly into PowerShell.
 
-If an image is private, sign in to GHCR with a GitHub personal access token (classic) that has `read:packages` and access to the package. Keep the token outside this repository:
+### Choose a setup
 
-```sh
-export GITHUB_USER=your-github-user
-export GHCR_TOKEN=your-token
-printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_USER" --password-stdin
-```
+Both setups use the same `compose.yaml`:
 
-The Compose files specify default images. Set `FFI_HUB_IMAGE` or `FFI_HUB_FORMS_IMAGE` to try another image or tag.
+| Setup | Start | Includes |
+| --- | --- | --- |
+| Hub only | `docker compose up -d` | One Hub, H2 metadata and file payloads in a named volume |
+| Full | See command below | Hub, Forms, Admin, Prometheus, Grafana, Loki, and Alloy |
 
-Run the commands from this repository's root. All host ports bind to `127.0.0.1`, because the internal administration API does not have authentication in this version.
-
-## Scenario 1: One Hub
-
-This runs one container on port 8080. It stores metadata in an H2 database and payload files in a named Docker volume. Its default entity ID is `hub.test`; anonymous development calls resolve to `demo.test`.
+For the full setup, configure the Hub webhook to Forms when starting it:
 
 ```sh
-docker compose up -d
-docker compose logs -f hub
+FFI_HUB_WEBHOOK_URL=http://forms:3001/api/webhooks/ffi-events docker compose --profile full up -d
 ```
 
-Open the [Swagger UI](http://localhost:8080/swagger-ui/index.html) and select **FFI Hub API v1**, **FFI Hub Core API v5**, or **FFI Hub Contract API v3**. Press Ctrl+C to leave the log stream; the container keeps running.
+Open [Hub Swagger UI](http://localhost:8080/swagger-ui/index.html). The full setup also provides [Forms](http://localhost:8081), [Admin](http://localhost:8082), and [Grafana](http://localhost:3000). All published ports bind to localhost. If Forms or Admin images are private, sign in to GHCR before starting the full setup. [Full setup details](#full-setup-details) explain image updates, AI, monitoring, and stopping services.
 
-Create the bilateral contract that allows `demo.test` to send `ConnectivityCheck` version 1 to `hub.test`. Do this once per data volume; all three flows below use the same contract:
+Register the contract once per Hub data volume. It allows `demo.test` to send `ConnectivityCheck` version 1 to `hub.test`:
 
 ```sh
 curl -i http://localhost:8080/internal/v1/contracts \
@@ -50,72 +35,11 @@ curl -i http://localhost:8080/internal/v1/contracts \
   --data-binary @samples/single/contract.json
 ```
 
-### Optional Forms interface with OpenAI
+Then follow one of the flows below in a single terminal so its shell variables remain available. The [error status scenarios](scenarios/error-statuses/README.md) cover external API failures, and the [JWT scenario](scenarios/jwt/README.md) demonstrates signed bearer tokens.
 
-Add Forms to this one-hub scenario with a Compose overlay. It configures the hub's webhook to deliver events to Forms, connects Forms to the hub's internal API on the Compose network, and mounts this repository's `catalog/` read-only. Hub and Forms each keep their own data volume. The Hub's internal API remains bound to localhost on the host; this demo has no internal API authentication.
+## Scenario 1: One Hub
 
-The Forms walkthrough uses OpenAI. Configure `.env` in this repository once (copy `.env.example` if you do not already have `.env`):
-
-```dotenv
-FORMS_AI_PROVIDER=openai
-FORMS_AI_MODEL=gpt-4o-mini
-FORMS_AI_API_KEY=your-api-key
-```
-
-Compose reads `.env` automatically. No additional AI container is needed. The key stays on the Forms server and is not sent to the browser. The configured model receives the message content, its schema and convention when a case worker asks a question. Response review sends the request, proposed response and convention. Review findings are advisory: the case worker can edit the response or explicitly send it anyway.
-
-```sh
-docker compose -f compose.yaml -f compose.forms.yaml pull
-docker compose -f compose.yaml -f compose.forms.yaml up -d
-curl -fsS http://localhost:3001/api/health | jq .
-```
-
-Open **http://localhost:3001**. After creating the contract above, use Flow A's first request-sending command to place a request in the Inbox. You can read its payload, validate it against the catalog schema, and create its response in Forms instead of running Flow A's internal response commands. The response is still available through the external Core API as shown below. Webhook events appear in the Activity view. Forms reads schemas and convention Markdown from `catalog/` at runtime; changes to these files do not require a new image or container restart.
-
-Set `FFI_HUB_FORMS_IMAGE` to use another Forms image and `FFI_HUB_FORMS_PORT` to change the localhost port. If you have already started the base scenario, the `up -d` command above recreates the hub to add the webhook configuration while retaining its named volume. Use this overlay separately from `compose.webhook.yaml`, since the hub has one webhook destination.
-
-#### Alternative: Ollama
-
-To use a local model instead, set `FORMS_AI_PROVIDER=ollama`, `FORMS_AI_MODEL` to the model you will pull, and `FORMS_AI_BASE_URL=http://ollama:11434` in `.env`. Then start Ollama alongside Hub and Forms:
-
-```sh
-docker compose -f compose.yaml -f compose.forms.yaml --profile ai-local up -d
-docker compose -f compose.yaml -f compose.forms.yaml exec ollama ollama pull your-model
-```
-
-Replace `your-model` in the pull command with the same model name used in `.env`. Ollama stores downloaded models in its own named volume. The service is reachable only on the Compose network; it does not publish a host port. Stop this scenario with `docker compose -f compose.yaml -f compose.forms.yaml --profile ai-local down`. Choose a model that your machine can run; the first download and inference may take time. [Ollama's Docker instructions](https://github.com/ollama/ollama/blob/main/docs/docker.mdx) describe the container image and model commands.
-
-To run Forms without AI, remove or comment out the `FORMS_AI_*` settings in `.env`. Forms still validates JSON Schema and requires manual review and confirmation before sending a response.
-
-The `pull` step updates cached `main` images. An older Hub image lists only unanswered incoming requests, so answered requests disappear from the Forms Inbox even though their responses are still stored. Skip `pull` when using locally built images through the image variables.
-
-To stop both services, run `docker compose -f compose.yaml -f compose.forms.yaml down`. Their named volumes remain. To return to the hub alone, run `docker compose up -d` afterward.
-
-### Optional metrics and logs
-
-Add Prometheus, Loki, Alloy, and Grafana to the one-hub scenario with a Compose overlay and profile. The overlay enables `/actuator/prometheus`; the base scenario leaves the metrics endpoint unexposed. The Hub writes structured JSON console logs in every scenario:
-
-```sh
-docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring up -d
-curl -fsS http://localhost:8080/actuator/prometheus | head
-```
-
-Open Grafana at **http://localhost:3000** and select **FFI Hub / FFI Hub operations** for metrics or **FFI Hub / FFI Hub request logs** for troubleshooting. Prometheus is available at **http://localhost:9090**; its **Status → Target health** page should show `ffi-hub` as UP. The operations dashboard shows HTTP request rates, HTTP errors and response times per route, plus outcomes of outgoing requests, acknowledgements and webhooks. Delivery panels remain empty until those actions occur. An FFI response with `processingResult=ERROR` is not counted as an HTTP error.
-
-After running a request flow below, paste its `A_HUB_REQUEST_ID` (or another hub request ID) into the **Request or trace ID** field on the logs dashboard. This finds the local request's lifecycle events, including asynchronous worker and webhook events. You can also search by FFI request/response ID or `X-FFI-TraceId`. The FFI trace ID identifies one HTTP interaction, while the hub request ID links events across the local request lifecycle. Loki is available on localhost port 3100 if you want to test its API directly. Hub logs include IDs and state changes, but not payloads or bearer tokens.
-
-To test the locally built Hub image before it is published, build it in the sibling `ffi-hub` repository and start the overlay with that image:
-
-```sh
-docker build -t ffi-hub:monitoring ../ffi-hub
-FFI_HUB_IMAGE=ffi-hub:monitoring docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring up -d
-```
-
-This overlay can also be combined with `compose.forms.yaml`. Stop the monitored scenario with `docker compose -f compose.yaml -f compose.monitoring.yaml --profile monitoring down`. The named volumes retain Prometheus, Loki, Alloy and Grafana data until you explicitly remove them with `down -v`. Host ports bind to `127.0.0.1`; the metrics endpoint is also reachable on the Compose network. Alloy reads the local Docker socket to collect Hub logs, so use this profile only on a trusted development machine.
-
-When running the Hub natively, its structured JSON logs appear in the terminal. The Docker collector in this Compose profile only reads the Hub container's logs.
-
-Run each flow in one terminal so its shell variables remain available.
+The commands below work in either setup. Hub returns HTTP 202 when it accepts a request; message-type content validation belongs to the receiving system.
 
 ### Flow A: Successful response
 
@@ -288,11 +212,50 @@ The hub currently marks this response as acknowledged but does not retain or
 expose the client's `ErrorPayload` body to the internal system. This flow
 demonstrates the external FFI acknowledgment request.
 
-Stop this scenario with `docker compose down`. The named volume and its data remain available for the next start.
+## Full setup details
+
+The `full` profile starts Forms and Admin against the same Hub internal API. Forms receives Hub webhook events, reads schemas and convention Markdown from `catalog/`, and keeps its own webhook-event volume. Admin shows request and response metadata, current states, and contracts; it does not fetch payloads. Both interfaces are local demo tools without sign-in.
+
+The full setup also starts Prometheus, Grafana, Loki, and Alloy. Open [Grafana](http://localhost:3000) and choose **FFI Hub operations** for request rates, HTTP errors, response times, and delivery outcomes, or **FFI Hub request logs** for troubleshooting by Hub request ID or `X-FFI-TraceId`. [Prometheus](http://localhost:9090) scrapes `/actuator/prometheus`; the endpoint is enabled on Hub in both setups. Loki listens on localhost port 3100. Alloy reads the local Docker socket to collect Hub logs, so run the full profile only on a trusted development machine. Logs contain IDs and state changes, but no payloads or bearer tokens.
+
+### Images and AI
+
+The Compose file uses GHCR `main` images by default. Pull updated images before starting when you want the latest build:
+
+```sh
+docker compose --profile full pull
+```
+
+For a private package, authenticate with a GitHub personal access token (classic) with `read:packages` and access to the package. Keep the token outside this repository:
+
+```sh
+export GITHUB_USER=your-github-user
+export GHCR_TOKEN=your-token
+printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_USER" --password-stdin
+```
+
+`FFI_HUB_IMAGE`, `FFI_HUB_FORMS_IMAGE`, and `FFI_HUB_ADMIN_IMAGE` select other images or tags, including locally built images. Host ports can be changed with `FFI_HUB_PORT`, `FFI_HUB_FORMS_PORT`, `FFI_HUB_ADMIN_PORT`, `FFI_HUB_GRAFANA_PORT`, `FFI_HUB_PROMETHEUS_PORT`, and `FFI_HUB_LOKI_PORT`. They all remain bound to `127.0.0.1`.
+
+Forms works without an AI provider: schema validation and manual review remain available. For OpenAI, copy `.env.example` to `.env` and set `FORMS_AI_PROVIDER=openai`, `FORMS_AI_MODEL`, and `FORMS_AI_API_KEY`. The Forms server reads the key; it does not send the key to the browser. The selected model receives message content, schemas, and conventions when used. AI findings are advisory, and the case worker can edit a response or explicitly send it anyway.
+
+For local Ollama instead, set `FORMS_AI_PROVIDER=ollama`, `FORMS_AI_MODEL=your-model`, and `FORMS_AI_BASE_URL=http://ollama:11434` in `.env`, then start the full setup with the extra `ai-local` profile:
+
+```sh
+FFI_HUB_WEBHOOK_URL=http://forms:3001/api/webhooks/ffi-events docker compose --profile full --profile ai-local up -d
+docker compose exec ollama ollama pull your-model
+```
+
+The Ollama service has no published host port and stores downloaded models in a separate volume. Use a model your machine can run.
+
+### Stop or switch setups
+
+Stop Hub only with `docker compose down`. Stop the full setup with `docker compose --profile full down`; include `--profile ai-local` if you started Ollama. Named volumes remain. To switch from full to Hub only, stop the full setup first and then run `docker compose up -d`. To delete the scenario's volumes and start with empty data, add `-v` to the corresponding `down` command. This removes stored contracts, messages, Forms events, and monitoring data.
 
 ## Scenario 2: Bank B sends to Bank A
 
 This runs two hubs on one Docker network. Bank A listens on localhost:8081; Bank B listens on localhost:8082. Their entity IDs, outbound addresses, and development tokens are in `config/bank-a.yml` and `config/bank-b.yml`. Each hub has its own persistent volume. The two hubs use a five-second response poll interval for this demo.
+
+Stop the full setup before starting this scenario; its Forms and Admin services use the same host ports.
 
 ```sh
 docker compose -f compose.two-hubs.yaml up -d
