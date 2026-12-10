@@ -1,11 +1,7 @@
 {
   "uid": "ffi-hub-logs",
-  "title": "FFI Hub request logs",
+  "title": "FFI Hub Operations Logging",
   "description": "Search by hubRequestId, ffiRequestId, ffiResponseId, or ffiTraceId. The FFI trace ID identifies one HTTP interaction; the hub request ID follows the local lifecycle.",
-  "tags": [
-    "ffi-hub",
-    "logs"
-  ],
   "timezone": "browser",
   "schemaVersion": 40,
   "version": 1,

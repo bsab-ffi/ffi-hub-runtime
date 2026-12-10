@@ -1,11 +1,7 @@
 {
   "uid": "ffi-hub-exchanges",
-  "title": "FFI Hub exchanges",
+  "title": "FFI Hub Message Exchange",
   "description": "Incoming FFI message activity, response times and technical processing errors. These metrics begin when the Hub starts recording them; existing exchanges are not backfilled.",
-  "tags": [
-    "ffi-hub",
-    "exchanges"
-  ],
   "timezone": "browser",
   "schemaVersion": 40,
   "version": 1,

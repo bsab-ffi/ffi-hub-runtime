@@ -1,11 +1,7 @@
 {
   "uid": "ffi-hub-operations",
-  "title": "FFI Hub operations",
+  "title": "FFI Hub Operations Monitoring",
   "description": "HTTP traffic and background delivery outcomes. FFI processing errors are not HTTP errors.",
-  "tags": [
-    "ffi-hub",
-    "operations"
-  ],
   "timezone": "browser",
   "schemaVersion": 40,
   "version": 1,
