@@ -11,6 +11,22 @@ services:
     volumes:
       - hub-data:/data
 
+  pump:
+    profiles: [pump]
+    image: python:3.13-alpine
+    depends_on:
+      - hub
+    working_dir: /app
+    command: ["python", "pump.py"]
+    environment:
+      FFI_PUMP_HUB_URL: http://hub:8080
+      FFI_PUMP_INTERVAL_SECONDS: ${FFI_PUMP_INTERVAL_SECONDS:-30}
+      FFI_PUMP_ERROR_PERCENT: ${FFI_PUMP_ERROR_PERCENT:-20}
+      FFI_PUMP_MAX_CYCLES: ${FFI_PUMP_MAX_CYCLES:-0}
+    volumes:
+      - ./pump:/app:ro
+      - ./samples/single:/samples:ro
+
   forms:
     profiles: [full]
     image: ${FFI_HUB_FORMS_IMAGE:-ghcr.io/bsab-ffi/ffi-hub-forms:main}

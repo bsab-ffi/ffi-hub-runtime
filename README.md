@@ -212,6 +212,25 @@ The hub currently marks this response as acknowledged but does not retain or
 expose the client's `ErrorPayload` body to the internal system. This flow
 demonstrates the external FFI acknowledgment request.
 
+### Optional ConnectivityCheck traffic pump
+
+The `pump` profile exercises both sides of the ConnectivityCheck flow against
+the single Hub. It waits for the Hub and the ConnectivityCheck v1 contract.
+Register the sample contract as shown in [Start here](#start-here).
+
+Run a short check with one successful response and one technical error response.
+The pump acknowledges both and exits after two cycles.
+
+```sh
+FFI_PUMP_INTERVAL_SECONDS=1 FFI_PUMP_ERROR_PERCENT=50 FFI_PUMP_MAX_CYCLES=2 \
+  docker compose --profile pump run --rm pump
+```
+
+For continuous demo traffic, run `docker compose --profile pump up -d pump`.
+By default, the pump waits 30 seconds between cycles and generates a technical
+error on every fifth cycle. Use `docker compose logs -f pump` to watch its
+progress and `docker compose stop pump` to stop it.
+
 ## Full setup details
 
 The `full` profile starts Forms and Admin against the same Hub internal API. Forms receives Hub webhook events, reads schemas and convention Markdown from `catalog/`, and keeps its own webhook-event volume. Admin shows request and response metadata, current states, and contracts; it does not fetch payloads. Both interfaces are local demo tools without sign-in.
