@@ -1,0 +1,29 @@
+name: ffi-hub-oauth
+
+services:
+  auth:
+    build: ./scenarios/oauth/server
+    ports:
+      - "127.0.0.1:${FFI_OAUTH_PORT:-18443}:8443"
+    environment:
+      FFI_OAUTH_ISSUER: "https://localhost:${FFI_OAUTH_PORT:-18443}"
+      FFI_OAUTH_PROVIDER_ID: ${FFI_OAUTH_PROVIDER_ID:-hub.test}
+    volumes:
+      - ${FFI_OAUTH_DATA_DIR:-./scenarios/oauth/.local}/auth:/config:ro
+
+  hub:
+    image: ${FFI_HUB_IMAGE:-ghcr.io/bsab-ffi/ffi-hub:main}
+    ports:
+      - "127.0.0.1:${FFI_OAUTH_HUB_PORT:-18084}:8080"
+    environment:
+      FFI_HUB_SECURITY_MODE: jwt
+      FFI_HUB_ENTITY_ID: ${FFI_OAUTH_PROVIDER_ID:-hub.test}
+      FFI_HUB_JWT_ISSUER: "https://localhost:${FFI_OAUTH_PORT:-18443}"
+      FFI_HUB_JWT_AUDIENCE: ffi-hub
+      FFI_HUB_JWT_PUBLIC_KEY_LOCATION: file:/config/signing-public.pem
+    volumes:
+      - ${FFI_OAUTH_DATA_DIR:-./scenarios/oauth/.local}/hub:/config:ro
+      - oauth-hub-data:/data
+
+volumes:
+  oauth-hub-data:

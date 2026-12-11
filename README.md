@@ -35,7 +35,7 @@ curl -i http://localhost:8080/internal/v1/contracts \
   --data-binary @samples/single/contract.json
 ```
 
-Then follow one of the flows below in a single terminal so its shell variables remain available. The [error status scenarios](scenarios/error-statuses/README.md) cover external API failures, and the [JWT scenario](scenarios/jwt/README.md) demonstrates signed bearer tokens.
+Then follow one of the flows below in a single terminal so its shell variables remain available. The [error status scenarios](scenarios/error-statuses/README.md) cover external API failures. To test a client that obtains its own access token over mTLS, use the separate [OAuth scenario](scenarios/oauth/README.md).
 
 ## Scenario 1: One Hub
 
@@ -448,4 +448,4 @@ docker compose -f compose.two-hubs.yaml down -v
 
 These commands remove the volumes of the specified scenario. Use them only when you want a fresh demo, including fresh contracts and request IDs.
 
-The main examples use `ConnectivityCheck` version 1, local H2 and file storage, development tokens, and no OAuth or TLS. The JWT scenario verifies a prepared token directly at the API; it does not simulate OAuth token issuance or a gateway.
+The main examples use `ConnectivityCheck` version 1 and store data locally in H2 and files. The two-hub example uses development bearer tokens. The [OAuth scenario](scenarios/oauth/README.md) uses OAuth 2.0 Client Credentials with mTLS at the token endpoint and signed JWTs at the Hub API.
