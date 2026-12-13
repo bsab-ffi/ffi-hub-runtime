@@ -215,8 +215,13 @@ demonstrates the external FFI acknowledgment request.
 ### Optional ConnectivityCheck traffic pump
 
 The `pump` profile exercises both sides of the ConnectivityCheck flow against
-the single Hub. It waits for the Hub and the ConnectivityCheck v1 contract.
-Register the sample contract as shown in [Start here](#start-here).
+an existing Hub in the same Compose project. Start either the Hub-only or
+the full setup as shown in [Start here](#start-here). Wait for the Hub's
+`/actuator/health` endpoint to report `UP` and register the sample contract.
+
+The commands below start only the pump. The pump exits with a nonzero code
+if the Hub is unreachable or unhealthy. If the Hub is ready but the
+ConnectivityCheck v1 contract is missing, the pump waits for registration.
 
 Run a short check with one successful response and one technical error response.
 The pump acknowledges both and exits after two cycles.
@@ -226,10 +231,18 @@ FFI_PUMP_INTERVAL_SECONDS=1 FFI_PUMP_ERROR_PERCENT=50 FFI_PUMP_MAX_CYCLES=2 \
   docker compose --profile pump run --rm pump
 ```
 
-For continuous demo traffic, run `docker compose --profile pump up -d pump`.
-By default, the pump waits 30 seconds between cycles and generates a technical
-error on every fifth cycle. Use `docker compose logs -f pump` to watch its
-progress and `docker compose stop pump` to stop it.
+For continuous demo traffic, start the pump in the background. This works
+with the full setup already running, including Grafana.
+
+```sh
+docker compose --profile pump up -d pump
+docker compose --profile pump logs -f pump
+```
+
+By default, the pump waits 30 seconds between cycles and generates a
+technical error on every fifth cycle. With `-d`, check the logs and
+`docker compose --profile pump ps -a pump` if startup fails. Stop only the
+pump with `docker compose --profile pump stop pump`.
 
 ## Full setup details
 

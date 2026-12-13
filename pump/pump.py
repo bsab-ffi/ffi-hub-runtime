@@ -62,24 +62,23 @@ def wait_for(predicate, label, timeout=30):
 
 
 def wait_for_hub_and_contract():
-    last_message = None
+    waiting_for_contract = False
     while not STOP:
         try:
             _, health = json_call("GET", "/actuator/health")
-            if health.get("status") != "UP":
-                raise RuntimeError("Hub health is not UP")
-            _, contract = json_call("GET", "/contract/v3/contract", expected=(200, 404))
-            if any(
-                item["messageType"] == "ConnectivityCheck" and "1" in item["messageTypeVersions"]
-                for item in (contract or {}).get("messageTypes", [])
-            ):
-                return
-            message = "Waiting for the ConnectivityCheck contract; register samples/single/contract.json as in README.md"
-        except (URLError, RuntimeError) as error:
-            message = f"Waiting for Hub: {error}"
-        if message != last_message:
-            log(message)
-            last_message = message
+        except (OSError, RuntimeError) as error:
+            raise RuntimeError(f"Hub is unavailable at {BASE_URL}; start the Hub before running the pump ({error})") from error
+        if health.get("status") != "UP":
+            raise RuntimeError(f"Hub at {BASE_URL} is not ready; wait for its health status to be UP")
+        _, contract = json_call("GET", "/contract/v3/contract", expected=(200, 404))
+        if any(
+            item["messageType"] == "ConnectivityCheck" and "1" in item["messageTypeVersions"]
+            for item in (contract or {}).get("messageTypes", [])
+        ):
+            return
+        if not waiting_for_contract:
+            log("Waiting for the ConnectivityCheck contract; register samples/single/contract.json as in README.md")
+            waiting_for_contract = True
         time.sleep(2)
     raise InterruptedError
 

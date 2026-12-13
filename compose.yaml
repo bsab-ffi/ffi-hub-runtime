@@ -14,8 +14,6 @@ services:
   pump:
     profiles: [pump]
     image: python:3.13-alpine
-    depends_on:
-      - hub
     working_dir: /app
     command: ["python", "pump.py"]
     environment:
