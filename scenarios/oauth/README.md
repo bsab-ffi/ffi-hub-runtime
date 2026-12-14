@@ -6,40 +6,16 @@ at `http://localhost:18084`. Both bind to loopback. Run the commands from the
 runtime repository root in the same terminal. You need Docker Compose,
 OpenSSL, curl, jq and uuidgen.
 
-## Quick start with the example client
-
-For a fresh example setup, run the following. If you already prepared the
-example credentials, skip `prepare-demo.sh`.
-
-```sh
-export FFI_OAUTH_PROVIDER_ID=hub.test
-OAUTH_DATA=scenarios/oauth/.local
-CONSUMER_ID=demo.test
-CLIENT_ID=ffi-demo-b
-CLIENT_CERT="$OAUTH_DATA/auth/clients/$CLIENT_ID.pem"
-CLIENT_KEY="$OAUTH_DATA/client/$CLIENT_ID.key"
-
-sh scenarios/oauth/prepare-demo.sh
-docker compose -f compose.oauth.yaml up -d --build
-```
-
-Continue at [Register the bilateral contract](#register-the-bilateral-contract).
-The example creates one client with a self-signed certificate. The preparation
-script refuses to overwrite an existing set of credentials.
-
-## Use your own entities and client certificate
-
-### 1. Configure the FFI server
+## 1. Configure the FFI server
 
 As the server operator, choose the Hub's provider EntityId, the client's
 consumer EntityId, and the OAuth client ID you assign to that client. Use
 domain-style EntityIds. The provider setting is shared by the Hub and the
 token issuer.
 
-The commands below use a separate Compose project and data directory so they
-can be followed even after preparing the quick-start files. Use the same
-project and data directory for later restarts. Stop the quick-start instance
-first if it is using the default ports.
+Use the same Compose project and data directory on subsequent runs to reuse
+your certificates, client registration and Hub data. Set these variables
+again if you open a new terminal.
 
 ```sh
 export COMPOSE_PROJECT_NAME=ffi-hub-oauth-custom
@@ -48,36 +24,46 @@ export FFI_OAUTH_PROVIDER_ID=provider.test
 CONSUMER_ID=consumer.test
 CLIENT_ID=my-test-client
 OAUTH_DATA="$FFI_OAUTH_DATA_DIR"
+HUB_URL=http://localhost:18084
+TOKEN_URL=https://localhost:18443/auth/token
+```
 
+Run this once for a new data directory to create the server TLS certificate
+and JWT signing keys. If you already prepared the directory, skip this command.
+
+```sh
 sh scenarios/oauth/prepare-demo.sh --server-only
 ```
 
-The preparation step creates the local HTTPS and JWT signing keys. Run it
-once per data directory. In this mode you register the client and contract
-in the following steps.
+## 2. Register a public client certificate
 
-### 2. Register a public client certificate
-
-If you already have a client certificate and its private key, point
-`CLIENT_CERT` and `CLIENT_KEY` at those files. For a disposable client you
-can generate a self-signed certificate locally:
+Set the paths to the certificate and private key the client will use. These
+are the default paths for credentials generated below. If you already have
+a certificate and key, set their paths and skip the generation command.
 
 ```sh
 CLIENT_CERT="$OAUTH_DATA/client/$CLIENT_ID.pem"
 CLIENT_KEY="$OAUTH_DATA/client/$CLIENT_ID.key"
+```
+
+For a disposable client, generate a self-signed test certificate:
+
+```sh
 (
   umask 077
   openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj '/CN=ffi-test-client' \
-    -addext 'basicConstraints=critical,CA:FALSE' \
-    -addext 'keyUsage=critical,digitalSignature' \
-    -addext 'extendedKeyUsage=clientAuth' \
+    -config scenarios/oauth/openssl.cnf -extensions client_certificate \
     -keyout "$CLIENT_KEY" -out "$CLIENT_CERT"
 )
 ```
 
+The included OpenSSL configuration defines the certificate extensions so
+they are consistent across OpenSSL and LibreSSL installations.
+
 On the server side, copy only the public certificate and add the registration.
 Client IDs in this demo may contain letters, digits, hyphens and underscores
-and must start with a letter or digit.
+and must start with a letter or digit. If the same client ID, consumer and
+certificate are already registered, skip this block.
 
 ```sh
 cp "$CLIENT_CERT" "$OAUTH_DATA/auth/clients/$CLIENT_ID.pem"
@@ -90,29 +76,31 @@ matches the exact registered certificate for the requested client ID. To
 change a registration, edit its existing line and certificate file, then
 restart the auth service.
 
-### 3. Start the server
+## 3. Start the server
+
+Use `--build` the first time and after changes to the auth server image
+sources. To restart with the existing image, use the same command without
+`--build`.
 
 ```sh
 docker compose -f compose.oauth.yaml up -d --build
-docker compose -f compose.oauth.yaml ps
+curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 \
+  "$HUB_URL/actuator/health"
 ```
 
-## Register the bilateral contract
+## 4. Register the bilateral contract
 
-Register the contract once per Hub data volume, after the Hub is up. This is
-a separate operator step. The server can start before any contracts exist.
+If the active contract for this provider and consumer already exists in the
+Hub volume and allows ConnectivityCheck version 1, continue to
+[Fetch a token and call the Contract API](#5-fetch-a-token-and-call-the-contract-api).
 If you have your own contract JSON, use it in the POST below and make sure
 its provider and consumer match your registration.
 
 To use the ConnectivityCheck sample with your selected EntityIds:
 
 ```sh
-HUB_URL=http://localhost:18084
-TOKEN_URL=https://localhost:18443/auth/token
 CONTRACT_ID=$(uuidgen | tr '[:upper:]' '[:lower:]')
 
-curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 \
-  "$HUB_URL/actuator/health"
 jq --arg provider "$FFI_OAUTH_PROVIDER_ID" --arg consumer "$CONSUMER_ID" \
   --arg id "$CONTRACT_ID" \
   '.providerId = $provider | .consumerId = $consumer | .contractId = $id' \
@@ -121,7 +109,7 @@ curl -fsS "$HUB_URL/internal/v1/contracts" \
   -H 'Content-Type: application/json' --data-binary @"$OAUTH_DATA/contract.json"
 ```
 
-## Fetch a token and call the Contract API
+## 5. Fetch a token and call the Contract API
 
 ```sh
 curl -fsS --retry 15 --retry-all-errors --retry-delay 1 --max-time 3 \
@@ -142,7 +130,7 @@ An authenticated client with no registered contract receives `404` from the
 Contract API. A certificate registered for a different client ID is refused at
 the token endpoint.
 
-## Run a ConnectivityCheck
+## 6. Run a ConnectivityCheck
 
 ### 1. Submit a request as the client
 

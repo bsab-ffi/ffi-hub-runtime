@@ -19,7 +19,7 @@ mkdir "$data/auth" "$data/hub" "$data/client"
 mkdir "$data/auth/clients"
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj '/CN=localhost' \
-    -addext 'subjectAltName=DNS:localhost' -addext 'extendedKeyUsage=serverAuth' \
+    -config "$scenario_dir/openssl.cnf" -extensions server_certificate \
     -keyout "$data/auth/server.key" -out "$data/auth/server.pem"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$data/auth/signing.key"
 openssl pkey -in "$data/auth/signing.key" -pubout -out "$data/auth/signing-public.pem"
@@ -29,8 +29,8 @@ cp "$data/auth/signing-public.pem" "$data/hub/"
 if [ "$server_only" = false ]; then
     id=ffi-demo-b
     openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj '/CN=ffi-demo-client' \
-        -addext 'basicConstraints=critical,CA:FALSE' -addext 'keyUsage=critical,digitalSignature' \
-        -addext 'extendedKeyUsage=clientAuth' -keyout "$data/client/$id.key" \
+        -config "$scenario_dir/openssl.cnf" -extensions client_certificate \
+        -keyout "$data/client/$id.key" \
         -out "$data/auth/clients/$id.pem"
     printf '%s\n' 'ffi-demo-b=demo.test' > "$data/auth/clients.properties"
     chmod 644 "$data/auth/clients/$id.pem"

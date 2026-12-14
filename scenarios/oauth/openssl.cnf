@@ -1,0 +1,15 @@
+[req]
+distinguished_name = subject
+
+[subject]
+commonName = Common Name
+
+[server_certificate]
+basicConstraints = critical,CA:FALSE
+subjectAltName = DNS:localhost
+extendedKeyUsage = serverAuth
+
+[client_certificate]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = clientAuth
