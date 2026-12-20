@@ -369,7 +369,7 @@ else
 fi
 ```
 
-The two response IDs are local to their respective hubs. The fixed `clientReference` in the sample intent makes retries safe on the same Bank B volume. For a new request, change `clientReference` to a new value.
+The two response IDs are local to their respective hubs. Each metadata POST on Bank B creates a new request. To retry the payload upload for an existing request, reuse its `hubRequestId` with PUT.
 
 Stop both hubs with `docker compose -f compose.two-hubs.yaml down`.
 
