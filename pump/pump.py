@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 BASE_URL = os.environ.get("FFI_PUMP_HUB_URL", "http://hub:8080").rstrip("/")
 INTERVAL = float(os.environ.get("FFI_PUMP_INTERVAL_SECONDS", "30"))
 ERROR_PERCENT = int(os.environ.get("FFI_PUMP_ERROR_PERCENT", "20"))
+ACK_ERROR_PERCENT = int(os.environ.get("FFI_PUMP_ACK_ERROR_PERCENT", "5"))
 MAX_CYCLES = int(os.environ.get("FFI_PUMP_MAX_CYCLES", "0"))
 STOP = False
 
@@ -102,7 +103,7 @@ def find_external_response(ffi_request_id):
     return next((item["responseId"] for item in responses if item.get("requestId") == ffi_request_id), None)
 
 
-def run_cycle(number, technical_error):
+def run_cycle(number, technical_error, acknowledgment_error):
     with open("/samples/request.json", encoding="utf-8") as source:
         request_payload = json.load(source)
     reference = f"PUMP-{uuid.uuid4().hex[:12]}"
@@ -131,9 +132,11 @@ def run_cycle(number, technical_error):
         response_intent, {"Content-Type": "application/json"}, expected=(201,)
     )
     if not technical_error:
-        with open("/samples/response.json", encoding="utf-8") as source:
+        sample = "response-invalid.json" if acknowledgment_error else "response.json"
+        with open(f"/samples/{sample}", encoding="utf-8") as source:
             response_payload = json.load(source)
-        response_payload["connectivityCheckReference"] = reference
+        if not acknowledgment_error:
+            response_payload["connectivityCheckReference"] = reference
         call(
             "PUT", f"/internal/v1/outgoing-responses/{response['hubResponseId']}/payload",
             response_payload, {"Content-Type": "application/json"}, expected=(200, 204)
@@ -146,28 +149,50 @@ def run_cycle(number, technical_error):
     expected_result = "ERROR" if technical_error else "SUCCESS"
     if headers.get("X-FFI-ProcessingResult") != expected_result:
         raise RuntimeError(f"Expected response processing result {expected_result}")
+    ack_result = "SUCCESS"
+    ack_headers = {**external_headers, "X-FFI-ProcessingResult": ack_result}
+    ack_body = None
     if technical_error:
         if not raw_response:
             raise RuntimeError("Technical error response has no body")
+    elif acknowledgment_error:
+        if "connectivityCheckReference" in json.loads(raw_response):
+            raise RuntimeError("Expected the test response to omit connectivityCheckReference")
+        ack_result = "ERROR"
+        ack_headers.update({"X-FFI-ProcessingResult": ack_result, "Content-Type": "application/json"})
+        ack_body = {
+            "type": "ffi.message-validation.message-type-validation-failed",
+            "detail": "ConnectivityCheck response is missing connectivityCheckReference",
+        }
     elif json.loads(raw_response).get("connectivityCheckReference") != reference:
         raise RuntimeError("External response has the wrong ConnectivityCheck reference")
     call(
         "POST", f"/core/v5/responses/{ffi_response_id}/acknowledge",
-        headers={**external_headers, "X-FFI-ProcessingResult": "SUCCESS"}, expected=(200, 204)
+        body=ack_body, headers=ack_headers, expected=(200, 204)
     )
-    log(f"Cycle {number}: {expected_result}, request={ffi_request_id}, response={ffi_response_id}, trace={trace_id}, acknowledged")
+    log(f"Cycle {number}: {expected_result}, request={ffi_request_id}, response={ffi_response_id}, "
+        f"trace={trace_id}, acknowledged ({ack_result})")
+
+
+def selected_cycle(number, percent):
+    return number * percent // 100 > (number - 1) * percent // 100
 
 
 def main():
-    if INTERVAL <= 0 or not 0 <= ERROR_PERCENT <= 100 or MAX_CYCLES < 0:
-        raise ValueError("Interval must be positive, error percent 0-100, max cycles at least 0")
-    log(f"ConnectivityCheck pump: interval={INTERVAL}s, technical errors={ERROR_PERCENT}%, max cycles={MAX_CYCLES or 'unlimited'}")
+    if INTERVAL <= 0 or not 0 <= ERROR_PERCENT <= 100 or not 0 <= ACK_ERROR_PERCENT <= 100 or MAX_CYCLES < 0:
+        raise ValueError("Interval must be positive, both error percentages 0-100, max cycles at least 0")
+    log(f"ConnectivityCheck pump: interval={INTERVAL}s, technical errors={ERROR_PERCENT}%, "
+        f"error acknowledgments={ACK_ERROR_PERCENT}% of SUCCESS responses, max cycles={MAX_CYCLES or 'unlimited'}")
     wait_for_hub_and_contract()
     completed = 0
+    successful_responses = 0
     while not STOP and (MAX_CYCLES == 0 or completed < MAX_CYCLES):
         number = completed + 1
-        technical_error = (number * ERROR_PERCENT // 100) > (completed * ERROR_PERCENT // 100)
-        run_cycle(number, technical_error)
+        technical_error = selected_cycle(number, ERROR_PERCENT)
+        acknowledgment_error = not technical_error and selected_cycle(successful_responses + 1, ACK_ERROR_PERCENT)
+        run_cycle(number, technical_error, acknowledgment_error)
+        if not technical_error:
+            successful_responses += 1
         completed += 1
         if MAX_CYCLES == 0 or completed < MAX_CYCLES:
             end = time.monotonic() + INTERVAL

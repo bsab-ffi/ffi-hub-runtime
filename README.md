@@ -208,9 +208,11 @@ else
 fi
 ```
 
-The hub currently marks this response as acknowledged but does not retain or
-expose the client's `ErrorPayload` body to the internal system. This flow
-demonstrates the external FFI acknowledgment request.
+The hub marks the response as acknowledged and reports the client's `ERROR`
+in `acknowledgeResult` in the internal API. In Forms, open the request and
+select **Response** to see **Acknowledgment**. In the Admin response details,
+**Acknowledgment** shows the result. If the client supplied a valid `ErrorPayload`,
+Admin also shows any error type and detail it contained.
 
 ### Optional ConnectivityCheck traffic pump
 
@@ -224,10 +226,18 @@ if the Hub is unreachable or unhealthy. If the Hub is ready but the
 ConnectivityCheck v1 contract is missing, the pump waits for registration.
 
 Run a short check with one successful response and one technical error response.
-The pump acknowledges both and exits after two cycles.
+The pump acknowledges both with `SUCCESS` and exits after two cycles.
 
 ```sh
-FFI_PUMP_INTERVAL_SECONDS=1 FFI_PUMP_ERROR_PERCENT=50 FFI_PUMP_MAX_CYCLES=2 \
+FFI_PUMP_INTERVAL_SECONDS=1 FFI_PUMP_ERROR_PERCENT=50 FFI_PUMP_ACK_ERROR_PERCENT=0 FFI_PUMP_MAX_CYCLES=2 \
+  docker compose --profile pump run --rm pump
+```
+
+Run one cycle that sends a `SUCCESS` response with a missing required field,
+then acknowledges it with `ERROR` and an `ErrorPayload`, as in [Flow C](#flow-c-client-reports-response-validation-failure).
+
+```sh
+FFI_PUMP_ERROR_PERCENT=0 FFI_PUMP_ACK_ERROR_PERCENT=100 FFI_PUMP_MAX_CYCLES=1 \
   docker compose --profile pump run --rm pump
 ```
 
@@ -240,7 +250,9 @@ docker compose --profile pump logs -f pump
 ```
 
 By default, the pump waits 30 seconds between cycles and generates a
-technical error on every fifth cycle. With `-d`, check the logs and
+technical error response on every fifth cycle. It also sends an invalid payload
+and reports an acknowledgment error on every twentieth `SUCCESS` response.
+Set `FFI_PUMP_ACK_ERROR_PERCENT=0` to disable acknowledgment errors. With `-d`, check the logs and
 `docker compose --profile pump ps -a pump` if startup fails. Stop only the
 pump with `docker compose --profile pump stop pump`.
 
